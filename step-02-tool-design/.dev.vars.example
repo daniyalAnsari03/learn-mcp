@@ -1,0 +1,2 @@
+# Step 02 needs no secrets. Later steps put local secrets in .dev.vars
+# (never committed) and copy the variable names here with placeholder values.
