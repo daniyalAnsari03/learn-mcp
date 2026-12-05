@@ -1,0 +1,29 @@
+{
+  // Cloudflare Worker config for Step 05.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  // Set to the day this step was created. Node.js compatibility is on by
+  // default for dates from 2026-08-04, so no nodejs_compat flag is needed.
+  "compatibility_date": "2026-12-05",
+  "observability": { "enabled": true },
+  // Public URL of this Worker. It is the OAuth issuer and the base of the
+  // /mcp resource URL, so it must match exactly what clients connect to.
+  // For `npm run dev`, .dev.vars overrides it with http://localhost:8787.
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-05.daniyal-fde.workers.dev" },
+  // Better Auth keeps users, sessions, companies and OAuth clients in D1
+  // (auth data only). Created with:
+  //   npx wrangler d1 create learn-mcp-step-05-auth
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "07ec35b6-45cf-4f7d-b4f7-0cf98dc56090",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets (never in this file):
+  //   npx wrangler secret put BETTER_AUTH_SECRET
+  //   npx wrangler secret put DATABASE_URL   (the Neon step-05 branch; step 6 moves this to Hyperdrive)
+  // Sales data lives in Neon Postgres. Its schema is in db/migrations/ (npm run migrate).
+}

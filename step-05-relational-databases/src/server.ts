@@ -1,0 +1,145 @@
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/server";
+import { withReadOnlyDatabase } from "./db";
+import { compareDesigns, compareDesignsInput, compareDesignsOutput, comparisonAsText } from "./designs";
+import { answerAsText, answerBusinessQuestion, businessAnswerOutput, businessQuestionInput } from "./sales";
+import { describeSchema, describeSchemaOutput, schemaAsText } from "./schema-info";
+import { isAdmin, type MembershipStore, type Principal } from "./tenant";
+
+/** A tool error the model can read and act on (isError), instead of a crash. */
+function toolError(text: string) {
+  return { content: [{ type: "text" as const, text }], isError: true };
+}
+
+/**
+ * Runs a tool's work and turns an unexpected database failure into a short,
+ * safe message. The real error goes to the Worker logs only, never to the
+ * model, so no table names, SQL or connection details leak.
+ */
+export async function guard<T>(tool: string, work: () => Promise<T>): Promise<T | ReturnType<typeof toolError>> {
+  try {
+    return await work();
+  } catch (error) {
+    console.error(`[${tool}] database error`, error);
+    return toolError(`The sales database could not be reached, so ${tool} returned nothing. Try again in a moment.`);
+  }
+}
+
+/** What the factory is told for ONE request. */
+export type ServerOptions = {
+  /** Who is calling and for which company: from the verified token, never from tool input. */
+  principal: Principal;
+  /** Where company memberships are read (D1 in production). */
+  members: MembershipStore;
+};
+
+// Every tool here only reads, and returns the same answer for the same data.
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
+/**
+ * Factory: builds a brand-new MCP server for ONE request, for ONE signed-in
+ * user. createMcpHandler calls this on every request, so nothing here
+ * outlives the request. Sales data lives in Neon Postgres; every query is
+ * fixed SQL filtered by the caller's company (principal.orgId).
+ */
+export function createServer({ principal, members }: ServerOptions): McpServer {
+  const server = new McpServer({
+    name: "learn-mcp-step-05",
+    version: "0.1.0",
+  });
+
+  // The edge: the only place that touches the Cloudflare binding (a secret).
+  const databaseUrl = env.DATABASE_URL;
+  const company = principal.orgId;
+
+  server.registerTool(
+    "describe_schema",
+    {
+      title: "Describe the sales database",
+      description:
+        "Show how the company's sales database is designed: each table, its columns, primary key, foreign keys and constraints, and why it is split this way (third normal form). Use this when the user asks how the data is organised, what tables or columns exist, or how orders, customers and products are linked. Returns no sales figures; for numbers use answer_business_question.",
+      inputSchema: z.object({}),
+      outputSchema: describeSchemaOutput,
+      annotations: READ_ONLY,
+    },
+    async () =>
+      guard("describe_schema", async () => {
+        const schema = await withReadOnlyDatabase(databaseUrl, (db) => describeSchema(db));
+        return { content: [{ type: "text", text: schemaAsText(schema) }], structuredContent: schema };
+      }),
+  );
+
+  server.registerTool(
+    "answer_business_question",
+    {
+      title: "Answer a sales question",
+      description:
+        "Answer a question about the signed-in user's company sales from the database, such as revenue per month, best-selling products, best customers, revenue by category or city, average order value, repeat or quiet customers, and price changes. Pick the closest named question and, if the user names a period, a year and month. For 'last month' use the calendar month before today. Use this for any numbers about sales; use describe_schema for questions about the design.",
+      inputSchema: businessQuestionInput,
+      outputSchema: businessAnswerOutput,
+      annotations: READ_ONLY,
+    },
+    async (input) =>
+      guard("answer_business_question", async () => {
+        const answer = await withReadOnlyDatabase(databaseUrl, (db) => answerBusinessQuestion(db, company, input));
+        return { content: [{ type: "text", text: answerAsText(answer) }], structuredContent: answer };
+      }),
+  );
+
+  server.registerTool(
+    "compare_designs",
+    {
+      title: "Compare the flat spreadsheet with the normalized tables",
+      description:
+        "Ask the same question of the company's old flat sales spreadsheet and of the normalized (3NF) tables, and list the anomalies the spreadsheet causes, such as a customer with two different cities, a total that leaves rows out, a product with several prices, or a category spelled two ways. Use this when the user asks why the old spreadsheet was wrong, why normalization matters, or why two reports disagree.",
+      inputSchema: compareDesignsInput,
+      outputSchema: compareDesignsOutput,
+      annotations: READ_ONLY,
+    },
+    async ({ question }) =>
+      guard("compare_designs", async () => {
+        const result = await withReadOnlyDatabase(databaseUrl, (db) => compareDesigns(db, company, question));
+        return { content: [{ type: "text", text: comparisonAsText(result) }], structuredContent: result };
+      }),
+  );
+
+  server.registerTool(
+    "list_company_members",
+    {
+      title: "List company members",
+      description:
+        "List the people in the signed-in user's company, with their name, email and role (admin or member). Only company admins may use this; a member gets a clear 'not allowed' error. Takes no input: the company is always the one the user connected with.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        members: z.array(
+          z.object({
+            userId: z.string().describe("The person's user ID."),
+            name: z.string().describe("The person's name."),
+            email: z.string().describe("The person's email."),
+            role: z.string().describe("Their role in the company: admin or member."),
+          }),
+        ),
+      }),
+      annotations: READ_ONLY,
+    },
+    async () => {
+      // The role was read from the membership table at the start of THIS request.
+      if (!isAdmin(principal.role)) {
+        return toolError("Not allowed (403): only company admins can list company members. Ask an admin of your company.");
+      }
+      try {
+        const list = await members.listMembers(principal.orgId);
+        return {
+          content: [{ type: "text" as const, text: `${list.length} member(s).\n${list.map((m) => `- ${m.name} <${m.email}> (${m.role})`).join("\n")}` }],
+          structuredContent: { members: list },
+        };
+      } catch (error) {
+        console.error("[list_company_members] auth database error", error);
+        return toolError("The member list could not be read. Try again in a moment.");
+      }
+    },
+  );
+
+  return server;
+}

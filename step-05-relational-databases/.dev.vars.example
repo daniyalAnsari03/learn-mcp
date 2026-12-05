@@ -1,0 +1,16 @@
+# Copy this file to .dev.vars (never committed) and fill in real values.
+# Generate a secret in PowerShell:
+#   $b = New-Object byte[] 32; $r = [Security.Cryptography.RNGCryptoServiceProvider]::new(); $r.GetBytes($b); [Convert]::ToBase64String($b)
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+# Local dev URL; the deployed value is in wrangler.jsonc "vars".
+BETTER_AUTH_URL=http://localhost:8787
+
+# Neon connection strings (Neon Console > your branch > Connect). Use the
+# direct one (host WITHOUT "-pooler") and keep ?sslmode=require at the end.
+# Your dev branch (step-05-dev): used by `npm run dev` and `npm run migrate`.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require
+# The step-05 branch the deployed Worker uses: `npm run migrate -- PROD_DATABASE_URL`.
+PROD_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require
+# Tests: a server where the test run may CREATE DATABASE (your dev branch is fine).
+# Each `npm test` creates its own empty database there and drops it at the end.
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require
