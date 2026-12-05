@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars (never committed) and fill in a real value.
+# Generate a secret in PowerShell:
+#   $b = New-Object byte[] 32; $r = [Security.Cryptography.RNGCryptoServiceProvider]::new(); $r.GetBytes($b); [Convert]::ToBase64String($b)
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+# Local dev URL; the deployed value is in wrangler.jsonc "vars".
+BETTER_AUTH_URL=http://localhost:8787
