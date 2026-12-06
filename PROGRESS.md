@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 08 built, deployed and tested in Claude and ChatGPT. Left: defence video (milestone), commit, tag step-08-done, form update. Next: Step 09 (generative UI with MCP Apps).
+Step 09 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step-09-done, form update. Next: Step 10 (Skills over MCP, milestone).
 
 ## Steps
 
@@ -19,6 +19,7 @@ Step 08 built, deployed and tested in Claude and ChatGPT. Left: defence video (m
 | 06 Neon Production | Hyperdrive (caching off), stockroom_worker without BYPASSRLS, forced row-level security with forTenant, list_orders / get_sales_summary / create_order, 97 tests; live in Claude and ChatGPT (two companies kept apart) | https://learn-mcp-step-06.daniyal-fde.workers.dev/mcp | `step-06-done` |
 | 07 Multi-Tenancy | Tenant context per request, tenant router (shared neondb + dedicated enterprise database, one Hyperdrive each, caching off), company settings in KV and Neon, member tools, 119 tests incl. cross-tenant suite; live in Claude and ChatGPT (shared and dedicated company kept apart, marker order SO-9999 refused to the other company) | https://learn-mcp-step-07.daniyal-fde.workers.dev/mcp | not yet |
 | 08 Semantic Search (pgvector) | Policies and products searched by meaning (bge-m3 on Workers AI, pgvector on Neon, forced RLS), cites document and line or abstains; add_policy_document admin-only; 12-question eval 10/10 + 2/2, threshold 0.55; 135 tests; live in Claude and ChatGPT (two companies, shared and dedicated, each got its own discount limit). Defence video still to do | https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp | not yet |
+| 09 Generative UI (MCP Apps) | React widgets as ui:// pages: orders table (Next page), sales chart, order form that calls create_order itself; standard ext-apps APIs only; 143 tests; live in Claude and ChatGPT (shared and dedicated company, each form order saved only in its own database) | https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -41,6 +42,8 @@ Step 08 built, deployed and tested in Claude and ChatGPT. Left: defence video (m
 - Step 08: policy threshold 0.55 (real answers 0.64 to 0.79, off-topic at most 0.44). Hybrid search not added: product codes ranked first by meaning 3/3. Workers AI token WORKERS_AI_API_TOKEN lives only in .dev.vars (30 days).
 - Step 08: CI file .github/workflows/step-08-retrieval.yml runs the eval with the test embedder (no database, no secrets).
 - Step 08: ChatGPT review fix: one document write per company at a time (advisory lock) plus a test.
+- Step 09: Neon branch step-09 (neondb + enterprise), Hyperdrive learn-mcp-step-09-shared and -enterprise (caching off), D1 learn-mcp-step-09-auth, KV learn-mcp-step-09-cache.
+- Step 09: widgets bundled with esbuild into dist/widgets.json (git-ignored, built before dev/test/deploy); new read-only tool show_order_form; widget pages hold no data.
 
 ## Open issues
 
@@ -49,7 +52,7 @@ Step 08 built, deployed and tested in Claude and ChatGPT. Left: defence video (m
 - Steps 01 to 03 have no login yet: keep no real customer data in them.
 - `npm audit` shows high advisories inside wrangler/miniflare (local dev tools only). Recheck when wrangler updates.
 - Step 04: defence video, link in NOTES.md, tag step-04-done (put it on the "Step 04: add chatgpt.png" commit).
-- Form: update to last step 08 and https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp
+- Form: update to last step 09 and https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp (after the defence videos, as decided)
 - Step 08: defence video (milestone, pass/fail), link in NOTES.md.
 - Step 07: step-07-dev branch not migrated yet (only needed for npm run dev: npm run migrate, npm run create-worker-role).
 - Step 07: enterprise database shares the step-07 branch compute (no noisy-neighbour protection).
