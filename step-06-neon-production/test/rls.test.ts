@@ -1,0 +1,276 @@
+// Row-level security, the least-privilege role, the gaps RLS does not cover
+// (book lesson 19.10), and the data matrix with its planted bugs (19.12).
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { forTenant, type Queryable } from "../src/db";
+import { LIST_ORDERS_SQL, listOrders } from "../src/orders";
+import { guard } from "../src/server";
+import { callTool, newUserWithSales, rpcRaw, testEnv, withAppDb, withDb, type TestUser } from "./helpers";
+import { A_MARKER, A_ONLY_ID, B_MARKER, B_ONLY_ID, BUSINESS_TABLES, ownerBypassRunner, plantMarkers, tableMatrix, toolMatrix, type Runner } from "./matrix";
+
+/** The real path every tool uses. */
+const realRunner: Runner = (orgId, fn) => forTenant({ orgId }, fn, { readOnly: false });
+
+let a: TestUser;
+let b: TestUser;
+
+beforeAll(async () => {
+  a = await newUserWithSales("company-a");
+  b = await newUserWithSales("company-b");
+  await plantMarkers(a.orgId, A_MARKER, A_ONLY_ID);
+  await plantMarkers(b.orgId, B_MARKER, B_ONLY_ID);
+});
+
+describe("the connector role (what Hyperdrive logs in as)", () => {
+  it("has no BYPASSRLS, is not the owner, and is not in neon_superuser", async () => {
+    // Read through forTenant: exactly the connection the tools use.
+    const me = await forTenant({ orgId: a.orgId }, async (db) => (await db.query(
+      `SELECT current_user AS name, r.rolbypassrls, r.rolsuper, r.rolcreaterole, r.rolcreatedb,
+              pg_has_role(current_user, 'neon_superuser', 'MEMBER') AS in_neon_superuser,
+              pg_has_role(current_user, 'stockroom_app', 'USAGE') AS uses_stockroom_app,
+              (SELECT tableowner FROM pg_tables WHERE tablename = 'orders') AS orders_owner
+       FROM pg_roles AS r WHERE r.rolname = current_user`,
+    )).rows[0]);
+    expect(me.rolbypassrls).toBe(false);
+    expect(me.rolsuper).toBe(false);
+    expect(me.rolcreaterole).toBe(false);
+    expect(me.rolcreatedb).toBe(false);
+    expect(me.in_neon_superuser).toBe(false);
+    expect(me.uses_stockroom_app).toBe(true);
+    expect(me.name).not.toBe(me.orders_owner);
+  });
+
+  it("the group role stockroom_app from migration 0005 has no BYPASSRLS and cannot log in", async () => {
+    const row = await withDb(async (db) => (await db.query("SELECT rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = 'stockroom_app'")).rows[0]);
+    expect(row).toEqual({ rolbypassrls: false, rolcanlogin: false });
+  });
+
+  it("cannot change the schema: no CREATE TABLE, ALTER, DROP or new policy", async () => {
+    for (const ddl of [
+      "CREATE TABLE public.sneaky (x int)",
+      "CREATE TABLE staging.sneaky (x int)",
+      "ALTER TABLE orders DISABLE ROW LEVEL SECURITY",
+      "DROP POLICY tenant_isolation ON orders",
+      "ALTER TABLE orders ADD COLUMN x int",
+    ]) {
+      const error = await withAppDb((db) => db.query(ddl).then(() => null, (e: { code?: string }) => e.code));
+      expect(error, ddl).toMatch(/^42/); // 42501 permission denied, or 42P01/42883 when it cannot even see it
+    }
+  });
+
+  it("cannot UPDATE, DELETE or TRUNCATE business rows, and cannot read schema_migrations", async () => {
+    for (const sql of ["UPDATE customers SET city = 'X'", "DELETE FROM order_items", "TRUNCATE orders CASCADE", "SELECT * FROM schema_migrations"]) {
+      const code = await withAppDb((db) => db.query(sql).then(() => "ran", (e: { code?: string }) => e.code));
+      expect(code, sql).toBe("42501");
+    }
+  });
+});
+
+describe("row-level security (migration 0006)", () => {
+  it("is ENABLED and FORCED on every business table, with a USING and WITH CHECK policy for all roles", async () => {
+    const rows = await withDb(async (db) => (await db.query(
+      `SELECT n.nspname || '.' || c.relname AS t, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
+              p.polroles = '{0}' AS for_all_roles, p.polcmd,
+              pg_get_expr(p.polqual, p.polrelid) AS using_expr, pg_get_expr(p.polwithcheck, p.polrelid) AS check_expr
+       FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
+       LEFT JOIN pg_policy AS p ON p.polrelid = c.oid
+       WHERE c.relkind = 'r' AND n.nspname IN ('public', 'staging') AND c.relname <> 'schema_migrations'`,
+    )).rows);
+    const tables = BUSINESS_TABLES.map((t) => (t.includes(".") ? t : `public.${t}`));
+    // No business table may be missing from this list (a new table needs RLS too).
+    expect(rows.map((r) => r.t).sort()).toEqual([...tables].sort());
+    for (const r of rows) {
+      expect(r, r.t).toMatchObject({ enabled: true, forced: true, for_all_roles: true, polcmd: "*" });
+      expect(r.using_expr, r.t).toBe("(org_id = current_setting('app.tenant_id'::text, true))");
+      expect(r.check_expr, r.t).toBe(r.using_expr);
+    }
+  });
+
+  it("fails closed: with no company set, the connector role sees no rows in any table", async () => {
+    for (const t of BUSINESS_TABLES) {
+      const n = await withAppDb(async (db) => Number((await db.query(`SELECT count(*) AS n FROM ${t}`)).rows[0].n));
+      expect(n, t).toBe(0);
+    }
+  });
+
+  it("the company is transaction-local: after COMMIT the same connection sees nothing again (no leak through the pool)", async () => {
+    const after = await withAppDb(async (db) => {
+      await db.query("BEGIN");
+      await db.query("SELECT set_config('app.tenant_id', $1, true)", [a.orgId]);
+      const inside = Number((await db.query("SELECT count(*) AS n FROM orders")).rows[0].n);
+      await db.query("COMMIT");
+      const outside = Number((await db.query("SELECT count(*) AS n FROM orders")).rows[0].n);
+      return { inside, outside };
+    });
+    expect(after.inside).toBeGreaterThan(0);
+    expect(after.outside).toBe(0);
+  });
+});
+
+describe("gaps row-level security does not cover (lesson 19.10)", () => {
+  it("the connector role can reach no SECURITY DEFINER function, no non-invoker view and no materialized view", async () => {
+    const found = await withDb(async (db) => (await db.query(
+      `SELECT 'function ' || n.nspname || '.' || p.proname AS thing
+         FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
+        WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND has_function_privilege($1, p.oid, 'EXECUTE')
+       UNION ALL
+       SELECT 'view ' || n.nspname || '.' || c.relname
+         FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND (c.relkind = 'm' OR (c.relkind = 'v' AND NOT coalesce('security_invoker=true' = ANY(c.reloptions), false)))
+          AND has_table_privilege($1, c.oid, 'SELECT')`,
+      [testEnv.TEST_APP_ROLE],
+    )).rows.map((r) => r.thing));
+    expect(found).toEqual([]);
+  });
+
+  it("neither the connector role nor the owner holds TRUNCATE on a business table (TRUNCATE skips RLS)", async () => {
+    const rows = await withDb(async (db) => (await db.query(
+      `SELECT t, has_table_privilege($1, t, 'TRUNCATE') AS app, has_table_privilege(current_user, t, 'TRUNCATE') AS owner
+       FROM unnest($2::text[]) AS t`,
+      [testEnv.TEST_APP_ROLE, [...BUSINESS_TABLES]],
+    )).rows);
+    for (const r of rows) expect(r, r.t).toMatchObject({ app: false, owner: false });
+  });
+
+  it("'not found' is identical for a missing customer and for another company's customer", async () => {
+    const missing = (await callTool(a, "create_order", { customer_id: 999_999, items: [{ product_id: 1, quantity: 1 }] })).result!;
+    const others = (await callTool(a, "create_order", { customer_id: B_ONLY_ID, items: [{ product_id: 1, quantity: 1 }] })).result!;
+    expect(missing.isError).toBe(true);
+    expect(others.isError).toBe(true);
+    const text = (r: typeof missing) => r.content![0]!.text.replace(/\d+/g, "N");
+    expect(text(others)).toBe(text(missing));
+    // The same for products.
+    const missingP = (await callTool(a, "create_order", { customer_id: 1, items: [{ product_id: 999_999, quantity: 1 }] })).result!;
+    const othersP = (await callTool(a, "create_order", { customer_id: 1, items: [{ product_id: B_ONLY_ID, quantity: 1 }] })).result!;
+    expect(text(othersP)).toBe(text(missingP));
+  });
+
+  it("logs and errors carry no rows: only the company prefix, the tool and the error code", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const fake = Object.assign(new Error('duplicate key value violates unique constraint "customers_org_id_email_key"'), {
+        code: "23505",
+        detail: "Key (org_id, email)=(org-x, secret.customer@example.com) already exists.",
+      });
+      const result = (await guard("org-x", "create_order", async () => {
+        throw fake;
+      })) as { isError: boolean; content: { text: string }[] };
+      expect(result.isError).toBe(true);
+      expect(result.content[0]!.text).not.toMatch(/secret|duplicate|customers/);
+      const logged = JSON.stringify(spy.mock.calls);
+      expect(logged).toContain("org:org-x:");
+      expect(logged).toContain("23505");
+      expect(logged).not.toMatch(/secret|duplicate|Key \(/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("the data matrix (lesson 19.12)", () => {
+  it("tables: acting as A, nothing of B's can be read, written, moved or deleted, and A sees its own rows", async () => {
+    const problems = await withAppDb((db) => tableMatrix(db, a.orgId, b.orgId));
+    expect(problems).toEqual([]);
+  });
+
+  it("tools (data functions through forTenant): no answer for A contains B's data, and A's own data shows up", async () => {
+    expect(await toolMatrix(realRunner, a.orgId)).toEqual([]);
+  }, 300_000); // ~25 calls, each a new connection to Neon
+
+  it("tools (end to end through /mcp): every tool called as A returns nothing of B's", async () => {
+    const tools = (await rpcRaw("tools/list", {}, a.token)).body.result!.tools as { name: string }[];
+    const args: Record<string, Record<string, unknown>[]> = {
+      describe_schema: [{}],
+      answer_business_question: [{ question: "best_customers", limit: 20 }, { question: "quiet_customers", limit: 20 }],
+      compare_designs: [{ question: "customer_cities" }, { question: "product_prices" }],
+      list_orders: [{ page_size: 50 }, { customer: "Secret" }, { product: "Zeta" }],
+      get_sales_summary: [{ group_by: "customer", limit: 50 }, { group_by: "product", limit: 50 }],
+      create_order: [{ customer_id: B_ONLY_ID, items: [{ product_id: B_ONLY_ID, quantity: 1 }] }],
+      list_company_members: [{}],
+    };
+    expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(args).sort()); // a new tool must be added to the matrix
+    for (const t of tools) {
+      for (const input of args[t.name]!) {
+        const reply = await callTool(a, t.name, input);
+        expect(JSON.stringify(reply), `${t.name} ${JSON.stringify(input)}`).not.toContain(B_MARKER);
+        expect(JSON.stringify(reply)).not.toContain(b.id);
+      }
+    }
+  }, 300_000);
+});
+
+describe("planted bugs: the matrix must catch the first two; only the query check catches the third", () => {
+  it("planted bug 1, a policy WITH CHECK (true): the table matrix catches the write into company B", async () => {
+    await withDb((db) => db.query("ALTER POLICY tenant_isolation ON orders WITH CHECK (true)"));
+    try {
+      const problems = await withAppDb((db) => tableMatrix(db, a.orgId, b.orgId));
+      expect(problems).toContain("LEAK orders: acting as A, a row for company B was WRITTEN");
+    } finally {
+      await withDb((db) => db.query("ALTER POLICY tenant_isolation ON orders WITH CHECK (org_id = current_setting('app.tenant_id', true))"));
+    }
+    // Removed again: the matrix is clean.
+    expect(await withAppDb((db) => tableMatrix(db, a.orgId, b.orgId))).toEqual([]);
+  });
+
+  it("(a policy with NO WITH CHECK would not leak: Postgres then checks new rows with USING)", async () => {
+    await withDb(async (db) => {
+      await db.query("DROP POLICY tenant_isolation ON orders");
+      await db.query("CREATE POLICY tenant_isolation ON orders FOR ALL TO PUBLIC USING (org_id = current_setting('app.tenant_id', true))");
+    });
+    try {
+      expect(await withAppDb((db) => tableMatrix(db, a.orgId, b.orgId))).toEqual([]);
+    } finally {
+      await withDb(async (db) => {
+        await db.query("DROP POLICY tenant_isolation ON orders");
+        await db.query(
+          "CREATE POLICY tenant_isolation ON orders FOR ALL TO PUBLIC USING (org_id = current_setting('app.tenant_id', true)) WITH CHECK (org_id = current_setting('app.tenant_id', true))",
+        );
+      });
+    }
+  });
+
+  it("planted bug 2, a query outside forTenant: the tool matrix catches it (A's own data is gone)", async () => {
+    // The bug: the tool's queries run on a connection, but not inside
+    // forTenant, so no company is set for them.
+    const outsideForTenant: Runner = (_orgId, fn) => withAppDb((db) => fn(db));
+    const problems = await toolMatrix(outsideForTenant, a.orgId);
+    expect(problems).toContain("list_orders: A's answer is missing A's OWN data (positive control failed)");
+    // On a pooled connection where an earlier request left a SESSION-level
+    // setting for company B, RLS would show B's rows, and only the query's own
+    // org_id = A filter stops them, so A again sees nothing of its own: the
+    // positive control catches this variant too.
+    const pooledAfterB: Runner = (_orgId, fn) =>
+      withAppDb(async (db) => {
+        await db.query("SELECT set_config('app.tenant_id', $1, false)", [b.orgId]); // the earlier request's mistake
+        return fn(db);
+      });
+    expect(await toolMatrix(pooledAfterB, a.orgId)).toContain("list_orders: A's answer is missing A's OWN data (positive control failed)");
+  }, 300_000);
+
+  it("planted bug 3, a tool query with no org_id in its WHERE: the matrix CANNOT catch it, the query check can", async () => {
+    // The bug: list_orders without its own company filter.
+    const buggySql = LIST_ORDERS_SQL.replace("o.org_id = $1", "true");
+    expect(buggySql).not.toBe(LIST_ORDERS_SQL);
+    // Note: ORDER_FILTER is shared, so the real count query keeps its filter; the page query does not.
+    const buggyList = (db: Queryable, orgId: string) => listOrders(db, orgId, { page_size: 50, customer: "Secret" }, buggySql);
+
+    // 1. The matrix's way (forTenant, connector role): RLS still hides B's rows, so nothing to see.
+    const viaRls = await realRunner(a.orgId, (db) => buggyList(db, a.orgId));
+    expect(JSON.stringify(viaRls)).not.toContain(B_MARKER);
+
+    // 2. The query check: run the query as a role that BYPASSES RLS (the owner,
+    //    on this test database). Now only the query's own filter protects B.
+    const viaBypass = await ownerBypassRunner(a.orgId, (db) => buggyList(db, a.orgId));
+    expect(JSON.stringify(viaBypass)).toContain(B_MARKER); // caught
+
+    // And every REAL tool query passes the same check: nothing of B's with RLS bypassed.
+    const problems = (await toolMatrix(ownerBypassRunner, a.orgId)).filter((p) => p.startsWith("LEAK"));
+    expect(problems).toEqual([]);
+  }, 300_000);
+
+  it("the owner on this test database really does bypass RLS (so the query check above means something)", async () => {
+    const bypass = await withDb(async (db) => (await db.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user")).rows[0].rolbypassrls);
+    expect(bypass).toBe(true);
+  });
+});

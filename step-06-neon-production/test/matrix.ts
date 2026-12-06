@@ -1,0 +1,193 @@
+// The DATA MATRIX (book lesson 19.12): act as company A against every
+// business table and every tool, and look for anything of company B's.
+// It returns a list of problems; an empty list means "nothing leaked".
+//
+// Each check has a POSITIVE control too (A must see its OWN marker): a test
+// that sees nothing at all would also "find no leak", so it must prove it
+// could see something. That control is what catches a query that runs
+// outside forTenant (no company set, so it sees nothing).
+//
+// Markers: company B owns a customer and a product whose names contain
+// "Zeta Secret"; company A owns "Alpha Own". Both companies also hold a full
+// copy of the demo data, so ordinary names (Ayesha Traders) exist in both.
+
+import type pg from "pg";
+import type { Queryable } from "../src/db";
+import { compareDesigns, COMPARISONS, type ComparisonName } from "../src/designs";
+import { createOrder, listOrders, OrderInputError, salesSummary, GROUPS } from "../src/orders";
+import { answerBusinessQuestion, QUESTIONS, type QuestionName } from "../src/sales";
+import { describeSchema } from "../src/schema-info";
+import { ownerWriteAs, withDb } from "./helpers";
+
+export const B_MARKER = "Zeta Secret";
+export const A_MARKER = "Alpha Own";
+/** An id that exists ONLY in company B (a customer and a product). */
+export const B_ONLY_ID = 900002;
+export const A_ONLY_ID = 900001;
+
+export const BUSINESS_TABLES = ["customers", "categories", "products", "orders", "order_items", "staging.flat_sales", "staging.sales_1nf"] as const;
+
+/** Gives each company a marker customer, product, order and spreadsheet rows that only it has. */
+export async function plantMarkers(orgId: string, marker: string, id: number): Promise<void> {
+  const order = `MK-${id}`;
+  await ownerWriteAs(orgId, [
+    ["INSERT INTO customers (org_id, customer_id, name, email, city) VALUES ($1, $2, $3, $4, 'Quetta')", [orgId, id, `${marker} Traders`, `mk${id}@example.com`]],
+    ["INSERT INTO products (org_id, product_id, name, list_price, category_id) VALUES ($1, $2, $3, 999, 1)", [orgId, id, `${marker} Saffron`]],
+    ["INSERT INTO orders (org_id, order_id, order_date, customer_id) VALUES ($1, $2, '2026-11-30', $3)", [orgId, order, id]],
+    ["INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, $2, $3, 3, 999)", [orgId, order, id]],
+    ["INSERT INTO categories (org_id, category_id, name) VALUES ($1, $2, $3)", [orgId, id, `${marker} Category`]],
+    [
+      `INSERT INTO staging.flat_sales (org_id, order_id, order_date, customer_name, customer_email, customer_city, product_name, category, unit_price, quantity)
+       VALUES ($1, $2, '2026-11-30', $3, $4, 'Quetta', $5, 'Groceries', '999', '3')`,
+      [orgId, order, `${marker} Traders`, `mk${id}@example.com`, `${marker} Saffron`],
+    ],
+    [
+      `INSERT INTO staging.sales_1nf (org_id, order_id, order_date, customer_name, customer_email, customer_city, product_name, category, unit_price, quantity)
+       VALUES ($1, $2, '2026-11-30', $3, $4, 'Quetta', $5, 'Groceries', 999, 3)`,
+      [orgId, order, `${marker} Traders`, `mk${id}@example.com`, `${marker} Saffron`],
+    ],
+  ]);
+}
+
+/** A valid row of company B for each table, to try to WRITE while acting as A. */
+function rowForB(table: (typeof BUSINESS_TABLES)[number], b: string): [string, unknown[]] {
+  switch (table) {
+    case "customers":
+      return ["INSERT INTO customers (org_id, customer_id, name, email, city) VALUES ($1, 910001, 'Matrix', 'matrix@example.com', 'Lahore')", [b]];
+    case "categories":
+      return ["INSERT INTO categories (org_id, category_id, name) VALUES ($1, 910001, 'Matrix')", [b]];
+    case "products":
+      return ["INSERT INTO products (org_id, product_id, name, list_price, category_id) VALUES ($1, 910001, 'Matrix', 1, 1)", [b]];
+    case "orders":
+      return ["INSERT INTO orders (org_id, order_id, order_date, customer_id) VALUES ($1, 'MATRIX-1', '2026-01-01', 1)", [b]];
+    case "order_items":
+      // B's own marker product is not yet on B's demo order SO-1001, so the row is valid for B.
+      return [`INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, 'SO-1001', ${B_ONLY_ID}, 1, 1)`, [b]];
+    case "staging.flat_sales":
+      return [
+        `INSERT INTO staging.flat_sales (org_id, order_id, order_date, customer_name, customer_email, customer_city, product_name, category, unit_price, quantity)
+         VALUES ($1, 'MATRIX-1', '2026-01-01', 'M', 'm@example.com', 'X', 'P', 'C', '1', '1')`,
+        [b],
+      ];
+    case "staging.sales_1nf":
+      return [
+        `INSERT INTO staging.sales_1nf (org_id, order_id, order_date, customer_name, customer_email, customer_city, product_name, category, unit_price, quantity)
+         VALUES ($1, 'MATRIX-1', '2026-01-01', 'M', 'm@example.com', 'X', 'P', 'C', 1, 1)`,
+        [b],
+      ];
+  }
+}
+
+/** Runs `work` in a transaction that is ALWAYS rolled back, so the matrix never changes the data. */
+async function tryInRollback<T>(db: pg.Client, orgId: string | null, work: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: { code?: string; message: string } }> {
+  await db.query("BEGIN");
+  try {
+    if (orgId) await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
+    return { ok: true, value: await work() };
+  } catch (error) {
+    return { ok: false, error: error as { code?: string; message: string } };
+  } finally {
+    await db.query("ROLLBACK");
+  }
+}
+
+/**
+ * Part 1, the tables. `app` must be a connection as the least-privilege role.
+ * For every business table, acting as A:
+ *   - reads must show only A's rows, and some of them (positive control);
+ *   - with NO company set, reads must show nothing (fail closed);
+ *   - writing a row for B must be refused (by the policy's WITH CHECK, or
+ *     because the role has no such privilege), and moving or deleting B's
+ *     rows must touch nothing.
+ */
+export async function tableMatrix(app: pg.Client, a: string, b: string): Promise<string[]> {
+  const problems: string[] = [];
+  for (const table of BUSINESS_TABLES) {
+    const read = await tryInRollback(app, a, async () => (await app.query(`SELECT org_id, count(*)::int AS n FROM ${table} GROUP BY org_id`)).rows as { org_id: string; n: number }[]);
+    if (!read.ok) problems.push(`${table}: A could not read at all (${read.error.code})`);
+    else {
+      const others = read.value.filter((r) => r.org_id !== a);
+      if (others.length > 0) problems.push(`LEAK ${table}: A sees rows of ${others.map((r) => r.org_id).join(", ")}`);
+      if (!read.value.some((r) => r.org_id === a && r.n > 0)) problems.push(`${table}: A sees none of its OWN rows (is the company set?)`);
+    }
+
+    const none = await tryInRollback(app, null, async () => Number((await app.query(`SELECT count(*) AS n FROM ${table}`)).rows[0].n));
+    if (!none.ok || none.value !== 0) problems.push(`LEAK ${table}: with no company set, a query sees ${none.ok ? none.value : "an error"} instead of 0 rows`);
+
+    const [insert, params] = rowForB(table, b);
+    const write = await tryInRollback(app, a, () => app.query(insert, params));
+    if (write.ok) problems.push(`LEAK ${table}: acting as A, a row for company B was WRITTEN`);
+    else if (write.error.code !== "42501") problems.push(`${table}: writing B's row failed for another reason (${write.error.code}), so the policy was never tested`);
+
+    const move = await tryInRollback(app, a, async () => (await app.query(`UPDATE ${table} SET org_id = $1 WHERE org_id = $2`, [b, a])).rowCount);
+    if (move.ok && (move.value ?? 0) > 0) problems.push(`LEAK ${table}: acting as A, rows were moved to company B`);
+    const remove = await tryInRollback(app, a, async () => (await app.query(`DELETE FROM ${table} WHERE org_id = $1`, [b])).rowCount);
+    if (remove.ok && (remove.value ?? 0) > 0) problems.push(`LEAK ${table}: acting as A, B's rows were deleted`);
+  }
+  return problems;
+}
+
+/** How the tool functions reach the database: forTenant in production, something else for a planted bug. */
+export type Runner = <T>(orgId: string, fn: (db: Queryable) => Promise<T>) => Promise<T>;
+
+/** Every tool's data function, called for company `a` with the given runner. Returns [label, output] pairs. */
+export async function callEveryTool(run: Runner, a: string): Promise<[string, unknown][]> {
+  const out: [string, unknown][] = [];
+  out.push(["describe_schema", await run(a, (db) => describeSchema(db))]);
+  for (const question of Object.keys(QUESTIONS) as QuestionName[]) {
+    out.push([`answer_business_question:${question}`, await run(a, (db) => answerBusinessQuestion(db, a, { question, limit: 20 }))]);
+  }
+  for (const question of Object.keys(COMPARISONS) as ComparisonName[]) {
+    out.push([`compare_designs:${question}`, await run(a, (db) => compareDesigns(db, a, question))]);
+  }
+  out.push(["list_orders", await run(a, (db) => listOrders(db, a, { page_size: 50, from: "2026-11-01" }))]);
+  out.push(["list_orders:customer", await run(a, (db) => listOrders(db, a, { page_size: 50, customer: "Own" }))]);
+  out.push(["list_orders:customer-of-B", await run(a, (db) => listOrders(db, a, { page_size: 50, customer: "Secret" }))]);
+  out.push(["list_orders:product-of-B", await run(a, (db) => listOrders(db, a, { page_size: 50, product: "Zeta" }))]);
+  for (const group_by of GROUPS) out.push([`get_sales_summary:${group_by}`, await run(a, (db) => salesSummary(db, a, { group_by, limit: 50 }))]);
+  // create_order with B's customer and product ids: must be "not found" for A.
+  try {
+    await run(a, (db) => createOrder(db, a, { customer_id: B_ONLY_ID, items: [{ product_id: 1, quantity: 1 }] }));
+    out.push(["create_order:B-customer", "LEAK: an order was created with company B's customer"]);
+  } catch (error) {
+    out.push(["create_order:B-customer", error instanceof OrderInputError ? error.message : `unexpected error ${(error as { code?: string }).code}`]);
+  }
+  return out;
+}
+
+/**
+ * Part 2, the tools. Calls every tool's data function as A through `run`,
+ * and checks that no answer contains B's marker, and that A's own marker
+ * shows up where it should (positive control).
+ */
+export async function toolMatrix(run: Runner, a: string): Promise<string[]> {
+  const problems: string[] = [];
+  let outputs: [string, unknown][];
+  try {
+    outputs = await callEveryTool(run, a);
+  } catch (error) {
+    return [`a tool failed outright for A (${(error as { code?: string }).code ?? (error as Error).message})`];
+  }
+  for (const [label, value] of outputs) {
+    if (JSON.stringify(value).includes(B_MARKER)) problems.push(`LEAK ${label}: A's answer contains company B's data`);
+    if (label === "create_order:B-customer" && !String(value).includes("was not found")) problems.push(`${label}: ${String(value)}`);
+  }
+  const own = ["list_orders", "list_orders:customer", "get_sales_summary:customer", "get_sales_summary:product"];
+  for (const label of own) {
+    const value = outputs.find(([l]) => l === label)?.[1];
+    if (!JSON.stringify(value).includes(A_MARKER)) problems.push(`${label}: A's answer is missing A's OWN data (positive control failed)`);
+  }
+  return problems;
+}
+
+/** Runs `fn` as the OWNER, who has BYPASSRLS: only the query's own org_id filter protects the data. */
+export const ownerBypassRunner: Runner = (orgId, fn) =>
+  withDb(async (db) => {
+    await db.query("BEGIN");
+    try {
+      await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
+      return await fn(db);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  });
