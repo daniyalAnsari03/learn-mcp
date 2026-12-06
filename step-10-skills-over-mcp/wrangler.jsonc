@@ -1,0 +1,68 @@
+{
+	// Cloudflare Worker config for Step 10.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-10",
+	"main": "src/index.ts",
+	// Set to the day this step was created (UTC). Node.js compatibility is on by
+	// default for dates from 2026-08-04, so no nodejs_compat flag is needed.
+	"compatibility_date": "2026-12-06",
+	"observability": {
+		"enabled": true
+	},
+	// Public URL of this Worker. It is the OAuth issuer and the base of the
+	// /mcp resource URL, so it must match exactly what clients connect to.
+	// For `npm run dev`, .dev.vars overrides it with http://localhost:8787.
+	"vars": {
+		"BETTER_AUTH_URL": "https://learn-mcp-step-10.daniyal-fde.workers.dev"
+	},
+	// Better Auth keeps users, sessions, companies and OAuth clients in D1
+	// (auth data only). Created with:
+	//   npx wrangler d1 create learn-mcp-step-10-auth
+	"d1_databases": [
+		{
+			"binding": "AUTH_DB",
+			"database_name": "learn-mcp-step-10-auth",
+			"database_id": "10ae1445-ee1a-4ec1-a14e-1c46e1086b05",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Sales data lives in Neon Postgres (branch step-10), reached ONLY through
+	// Hyperdrive, which pools connections for many short Worker requests.
+	// The Hyperdrive config connects as the least-privilege login role
+	// stockroom_worker (no BYPASSRLS), never as the owner, and has query
+	// caching turned OFF: a cache keyed on the SQL text cannot see the company
+	// set inside the transaction, so it could hand one company another's rows.
+	// Configs learn-mcp-step-10-shared and learn-mcp-step-10-enterprise.
+	// No connection string or password ever goes in this file. For `npm run dev`
+	// and tests, the local connection string comes from scripts/dev.ts and
+	// vitest.config.ts, built from the git-ignored .dev.vars.
+	"hyperdrive": [
+		// Shared tier: the step-10 branch's neondb database, shared tables + RLS.
+		{
+			"binding": "HYPERDRIVE",
+			"id": "bc5058d69ca94dd59c0046f0e4aaaa7e"
+		},
+		// Dedicated tier: the enterprise company's OWN database (same migrations).
+		// One binding per dedicated company, named HYPERDRIVE_TENANT_<NAME>; the
+		// tenants table says which company uses which binding.
+		{
+			"binding": "HYPERDRIVE_TENANT_ENTERPRISE",
+			"id": "36d066e8be0c459995d1392014167352"
+		}
+	],
+	// Workers AI: embeds questions and new policy passages with bge-m3 (1,024
+	// numbers). Tests turn remote bindings off and use a test embedder.
+	"ai": { "binding": "AI" },
+	// Per-company caches (settings, tier). Every key starts with org:<orgId>:,
+	// built by tenantKey(). Created with:
+	//   npx wrangler kv namespace create learn-mcp-step-10-cache
+	"kv_namespaces": [
+		{
+			"binding": "TENANT_CACHE",
+			"id": "f7603da93c3a48908f2b28a735f27fa8"
+		}
+	]
+	// Secrets (never in this file):
+	//   npx wrangler secret put BETTER_AUTH_SECRET
+	// There is no DATABASE_URL secret any more: the Worker holds no connection string.
+}

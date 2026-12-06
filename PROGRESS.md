@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 09 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step-09-done, form update. Next: Step 10 (Skills over MCP, milestone).
+Step 10 (Skills over MCP, milestone) built, deployed, tested in Claude and ChatGPT. Left: defence video, commit, tag step-10-done, form. Next: Step 11 (Durable Objects) in a new thread.
 
 ## Steps
 
@@ -20,6 +20,7 @@ Step 09 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 | 07 Multi-Tenancy | Tenant context per request, tenant router (shared neondb + dedicated enterprise database, one Hyperdrive each, caching off), company settings in KV and Neon, member tools, 119 tests incl. cross-tenant suite; live in Claude and ChatGPT (shared and dedicated company kept apart, marker order SO-9999 refused to the other company) | https://learn-mcp-step-07.daniyal-fde.workers.dev/mcp | not yet |
 | 08 Semantic Search (pgvector) | Policies and products searched by meaning (bge-m3 on Workers AI, pgvector on Neon, forced RLS), cites document and line or abstains; add_policy_document admin-only; 12-question eval 10/10 + 2/2, threshold 0.55; 135 tests; live in Claude and ChatGPT (two companies, shared and dedicated, each got its own discount limit). Defence video still to do | https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp | not yet |
 | 09 Generative UI (MCP Apps) | React widgets as ui:// pages: orders table (Next page), sales chart, order form that calls create_order itself; standard ext-apps APIs only; 143 tests; live in Claude and ChatGPT (shared and dedicated company, each form order saved only in its own database) | https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp | not yet |
+| 10 Skills over MCP | Shared monthly-sales-review skill + per-company company-playbook skill (SDK SkillsExtension, cacheScope private, digest changes on edit), admin-only update_company_playbook, playbook text kept as quoted data; 157 tests; Claude: playbook + review vs target + admin update work; ChatGPT: read + update work with a second account; skill itself not seen loading in either client (tool fallback used). Defence video still to do | https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -44,6 +45,8 @@ Step 09 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 - Step 08: ChatGPT review fix: one document write per company at a time (advisory lock) plus a test.
 - Step 09: Neon branch step-09 (neondb + enterprise), Hyperdrive learn-mcp-step-09-shared and -enterprise (caching off), D1 learn-mcp-step-09-auth, KV learn-mcp-step-09-cache.
 - Step 09: widgets bundled with esbuild into dist/widgets.json (git-ignored, built before dev/test/deploy); new read-only tool show_order_form; widget pages hold no data.
+- Step 10: Neon branch step-10 (neondb + enterprise), Hyperdrive learn-mcp-step-10-shared and -enterprise (caching off), D1 learn-mcp-step-10-auth, KV learn-mcp-step-10-cache. Migration 0011 company_playbook. Admin text is stored as data and shown only inside a quoted JSON block.
+- Step 10: Neon free plan is now at 10 of 10 branches; delete old step branches only after their grade is in.
 
 ## Open issues
 
@@ -52,7 +55,9 @@ Step 09 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 - Steps 01 to 03 have no login yet: keep no real customer data in them.
 - `npm audit` shows high advisories inside wrangler/miniflare (local dev tools only). Recheck when wrangler updates.
 - Step 04: defence video, link in NOTES.md, tag step-04-done (put it on the "Step 04: add chatgpt.png" commit).
-- Form: update to last step 09 and https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp (after the defence videos, as decided)
+- Step 10: defence video (milestone) and its link in NOTES.md, screenshots committed. Second-AI review done (ChatGPT, 2 fixes, sign-off enforcement refused).
+- Step 10: ChatGPT connector on the HEer account still did not call the tools (reason not proven); it worked on another account.
+- Form: update to last step 10 and https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp (after the defence videos)
 - Step 08: defence video (milestone, pass/fail), link in NOTES.md.
 - Step 07: step-07-dev branch not migrated yet (only needed for npm run dev: npm run migrate, npm run create-worker-role).
 - Step 07: enterprise database shares the step-07 branch compute (no noisy-neighbour protection).
