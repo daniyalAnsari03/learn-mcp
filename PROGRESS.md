@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 10 (Skills over MCP, milestone) built, deployed, tested in Claude and ChatGPT. Left: defence video, commit, tag step-10-done, form. Next: Step 11 (Durable Objects) in a new thread.
+Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), tested in Claude and ChatGPT (two companies, screenshots saved). Left: NOTES.md "What I changed or refused" + Reflection in my words, commit, tag step-11-done. Step 10 still needs its defence video and the form update.
 
 ## Steps
 
@@ -21,6 +21,7 @@ Step 10 (Skills over MCP, milestone) built, deployed, tested in Claude and ChatG
 | 08 Semantic Search (pgvector) | Policies and products searched by meaning (bge-m3 on Workers AI, pgvector on Neon, forced RLS), cites document and line or abstains; add_policy_document admin-only; 12-question eval 10/10 + 2/2, threshold 0.55; 135 tests; live in Claude and ChatGPT (two companies, shared and dedicated, each got its own discount limit). Defence video still to do | https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp | not yet |
 | 09 Generative UI (MCP Apps) | React widgets as ui:// pages: orders table (Next page), sales chart, order form that calls create_order itself; standard ext-apps APIs only; 143 tests; live in Claude and ChatGPT (shared and dedicated company, each form order saved only in its own database) | https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp | not yet |
 | 10 Skills over MCP | Shared monthly-sales-review skill + per-company company-playbook skill (SDK SkillsExtension, cacheScope private, digest changes on edit), admin-only update_company_playbook, playbook text kept as quoted data; 157 tests; Claude: playbook + review vs target + admin update work; ChatGPT: read + update work with a second account; skill itself not seen loading in either client (tool fallback used). Defence video still to do | https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp | not yet |
+| 11 Durable Objects | UserState Durable Object per user (org:<orgId>:user:<userId>), draft order tools (add/view/clear/submit_draft, idempotent submit), 20 writes per user per minute on every write tool, 24 h alarm clears stale drafts; 174 tests; live in Claude and ChatGPT (two companies, each its own draft; rate limit refused calls 21-25 in ChatGPT) | https://learn-mcp-step-11.daniyal-fde.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -47,6 +48,9 @@ Step 10 (Skills over MCP, milestone) built, deployed, tested in Claude and ChatG
 - Step 09: widgets bundled with esbuild into dist/widgets.json (git-ignored, built before dev/test/deploy); new read-only tool show_order_form; widget pages hold no data.
 - Step 10: Neon branch step-10 (neondb + enterprise), Hyperdrive learn-mcp-step-10-shared and -enterprise (caching off), D1 learn-mcp-step-10-auth, KV learn-mcp-step-10-cache. Migration 0011 company_playbook. Admin text is stored as data and shown only inside a quoted JSON block.
 - Step 10: Neon free plan is now at 10 of 10 branches; delete old step branches only after their grade is in.
+- Step 11: no new Neon branch (10 of 10). New databases on the step-10 branch: step11 (shared), step11_enterprise (dedicated, ready), step11dev. Do not delete branch step-10 until step 11 is graded.
+- Step 11: Hyperdrive learn-mcp-step-11-shared (caching off). The account is at 10 of 10 Hyperdrive configs, so the dedicated binding temporarily uses learn-mcp-step-10-enterprise. D1 learn-mcp-step-11-auth, KV learn-mcp-step-11-cache.
+- Step 11: submit_draft is idempotent with an order id reserved per draft (no migration); the rate limit is a sliding 60 s window in the Durable Object, refused calls not counted, fail closed.
 
 ## Open issues
 
@@ -65,3 +69,4 @@ Step 10 (Skills over MCP, milestone) built, deployed, tested in Claude and ChatG
 - Old decision "test prompts never name a tool": Step 06 test prompts did name tools. Decide which rule to keep.
 - Step 06 folder still has NOTES-draft.md and duplicate screenshots (claude01/02, chatgpt01/02), not committed; delete them.
 - Step 05: the connector still uses the neondb_owner role; step 6 adds a separate role.
+- Step 11: when a graded step's Hyperdrive config is deleted, create learn-mcp-step-11-enterprise for database step11_enterprise and swap the id in wrangler.jsonc.

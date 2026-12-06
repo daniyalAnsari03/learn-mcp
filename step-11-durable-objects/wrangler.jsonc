@@ -1,0 +1,102 @@
+{
+	// Cloudflare Worker config for Step 11 (per-user state with Durable Objects).
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-11",
+	"main": "src/index.ts",
+	// Set to the day this step was created (UTC). Node.js compatibility is on by
+	// default for dates from 2026-08-04, so no nodejs_compat flag is needed.
+	"compatibility_date": "2026-12-06",
+	"observability": {
+		"enabled": true
+	},
+	// Public URL of this Worker. It is the OAuth issuer and the base of the
+	// /mcp resource URL, so it must match exactly what clients connect to.
+	// For `npm run dev`, .dev.vars overrides it with http://localhost:8787.
+	"vars": {
+		"BETTER_AUTH_URL": "https://learn-mcp-step-11.daniyal-fde.workers.dev"
+	},
+	// Better Auth keeps users, sessions, companies and OAuth clients in D1
+	// (auth data only). Created with:
+	//   npx wrangler d1 create learn-mcp-step-11-auth
+	"d1_databases": [
+		{
+			"binding": "AUTH_DB",
+			"database_name": "learn-mcp-step-11-auth",
+			"database_id": "ee38b3be-dc5b-46ee-9396-0a6ad51f4757",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Sales data lives in Neon Postgres, reached ONLY through Hyperdrive.
+	// Every Hyperdrive config connects as the least-privilege login role
+	// stockroom_worker (no BYPASSRLS), never as the owner, and has query
+	// caching turned OFF: a cache keyed on the SQL text cannot see the company
+	// set inside the transaction, so it could hand one company another's rows.
+	//
+	// STEP 11 DECISION: no new Neon branch. The Neon free plan is at 10 of 10
+	// branches, so step 11 uses NEW DATABASES on the step-10 branch instead:
+	//   step11             shared tier (migrated, stockroom_worker granted)
+	//   step11_enterprise  dedicated tier (migrated, ready, see below)
+	//   step11dev          for `npm run dev`
+	// Do NOT delete the Neon branch step-10 until step 11 is graded: step 11's
+	// data lives on it.
+	//
+	// The account also has 10 of 10 Hyperdrive configs (the free limit), so only
+	// learn-mcp-step-11-shared could be created. Until a graded step's config is
+	// deleted and learn-mcp-step-11-enterprise is created for step11_enterprise,
+	// the dedicated binding points at learn-mcp-step-10-enterprise (the step-10
+	// branch's "enterprise" database, same 11 migrations). No step-11 company is
+	// on the dedicated tier unless `npm run setup-company -- <orgId> a dedicated`.
+	// No connection string or password ever goes in this file. For `npm run dev`
+	// and tests, the local connection string comes from scripts/dev.ts and
+	// vitest.config.ts, built from the git-ignored .dev.vars.
+	"hyperdrive": [
+		// Shared tier: learn-mcp-step-11-shared -> database step11, shared tables + RLS.
+		{
+			"binding": "HYPERDRIVE",
+			"id": "2e544422c22544afade879e6a5c98cb4"
+		},
+		// Dedicated tier: the enterprise company's OWN database (same migrations).
+		// One binding per dedicated company, named HYPERDRIVE_TENANT_<NAME>; the
+		// tenants table says which company uses which binding.
+		// TEMPORARY: learn-mcp-step-10-enterprise (see the decision above).
+		{
+			"binding": "HYPERDRIVE_TENANT_ENTERPRISE",
+			"id": "36d066e8be0c459995d1392014167352"
+		}
+	],
+	// Workers AI: embeds questions and new policy passages with bge-m3 (1,024
+	// numbers). Tests turn remote bindings off and use a test embedder.
+	"ai": { "binding": "AI" },
+	// Per-company caches (settings, tier). Every key starts with org:<orgId>:,
+	// built by tenantKey(). Created with:
+	//   npx wrangler kv namespace create learn-mcp-step-11-cache
+	"kv_namespaces": [
+		{
+			"binding": "TENANT_CACHE",
+			"id": "b142f88b82174285b1ea2ed34deb4a8c"
+		}
+	],
+	// Step 11: ONE UserState Durable Object per signed-in user, holding their
+	// draft order and their write-rate-limit counter. The object's NAME is
+	// org:<orgId>:user:<userId>, built by tenantObjectName() from the verified
+	// token, never from tool input (see src/user-state-do.ts).
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	// A new Durable Object class needs a migration. new_sqlite_classes = the
+	// SQLite storage backend, the only one on the Workers Free plan.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		}
+	]
+	// Secrets (never in this file):
+	//   npx wrangler secret put BETTER_AUTH_SECRET
+	// There is no DATABASE_URL secret: the Worker holds no connection string.
+}
