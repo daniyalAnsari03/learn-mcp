@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 05 done (tag step-05-done). Next: Step 06 (Neon production: Hyperdrive, writes, row-level security).
+Step 06 done (tag step-06-done). Next: Step 07 (multi-tenancy: tenant context, shared and dedicated databases).
 
 ## Steps
 
@@ -16,6 +16,7 @@ Step 05 done (tag step-05-done). Next: Step 06 (Neon production: Hyperdrive, wri
 | 03 Resources and Prompts | Notes as note://{id} resources and a summarize_notes prompt, tested (19 tests); prompt works in Claude, resources shown in MCP Inspector | https://learn-mcp-step-03.daniyal-fde.workers.dev/mcp | `step-03-done` |
 | 04 Auth | Better Auth + D1, companies and roles, tested (59 tests), live in Claude and ChatGPT. Defence video and tag still to do | https://learn-mcp-step-04.daniyal-fde.workers.dev/mcp | not yet |
 | 05 Relational Databases | Neon Postgres, 1NF to 3NF, 3 read-only tools, 65 tests on Neon, live in Claude and ChatGPT | https://learn-mcp-step-05.daniyal-fde.workers.dev/mcp | `step-05-done` |
+| 06 Neon Production | Hyperdrive (caching off), stockroom_worker without BYPASSRLS, forced row-level security with forTenant, list_orders / get_sales_summary / create_order, 97 tests; live in Claude and ChatGPT (two companies kept apart) | https://learn-mcp-step-06.daniyal-fde.workers.dev/mcp | `step-06-done` |
 
 ## Decisions
 
@@ -29,6 +30,8 @@ Step 05 done (tag step-05-done). Next: Step 06 (Neon production: Hyperdrive, wri
 - Step 03: claude.ai shows MCP prompts but not resources; ChatGPT shows neither (tools only); MCP Inspector shows both.
 - Step 05: one Neon project for steps 05 to 12 (region Singapore), branches step-05 (deployed) and step-05-dev (tests and experiments). Tests create their own temporary database inside step-05-dev.
 - Step 05: tools use fixed SQL, run in a READ ONLY transaction, and filter by org_id from the token. Row-level security comes in step 6.
+- Step 06: Neon branches step-06 (deployed, through Hyperdrive learn-mcp-step-06-db) and step-06-dev. The Worker logs in as stockroom_worker (no BYPASSRLS); neondb_owner only runs migrations and seeds. Tests still use a temporary database on step-05-dev.
+- Step 06: ChatGPT tested with a second account (Hira's company) to show isolation.
 
 ## Open issues
 
@@ -37,5 +40,7 @@ Step 05 done (tag step-05-done). Next: Step 06 (Neon production: Hyperdrive, wri
 - Steps 01 to 03 have no login yet: keep no real customer data in them.
 - `npm audit` shows high advisories inside wrangler/miniflare (local dev tools only). Recheck when wrangler updates.
 - Step 04: defence video, link in NOTES.md, tag step-04-done (put it on the "Step 04: add chatgpt.png" commit).
-- Form: make sure it shows last step 05 and https://learn-mcp-step-05.daniyal-fde.workers.dev/mcp
+- Form: update to last step 06 and https://learn-mcp-step-06.daniyal-fde.workers.dev/mcp
+- Old decision "test prompts never name a tool": Step 06 test prompts did name tools. Decide which rule to keep.
+- Step 06 folder still has NOTES-draft.md and duplicate screenshots (claude01/02, chatgpt01/02), not committed; delete them.
 - Step 05: the connector still uses the neondb_owner role; step 6 adds a separate role.
