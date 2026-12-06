@@ -1,0 +1,41 @@
+{
+  "name": "learn-mcp-step-08",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types scripts/dev.ts",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "test": "vitest run",
+    "migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "seed": "node --experimental-strip-types scripts/seed.ts",
+    "create-worker-role": "node --experimental-strip-types scripts/create-worker-role.ts",
+    "migrate:all": "node --experimental-strip-types scripts/migrate-all.ts",
+    "set-tier": "node --experimental-strip-types scripts/set-tier.ts",
+    "embed": "node --experimental-strip-types scripts/embed.ts",
+    "eval:retrieval": "node --experimental-strip-types scripts/eval-retrieval.ts",
+    "explain": "node --experimental-strip-types scripts/explain-search.ts",
+    "setup-company": "node --experimental-strip-types scripts/setup-company.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

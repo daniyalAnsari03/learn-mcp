@@ -1,0 +1,35 @@
+import { env } from "cloudflare:workers";
+import { createMcpHandler } from "agents/mcp/server";
+import { embedderFor } from "./ai";
+import { baseUrl } from "./auth";
+import { betterAuthAdminStore } from "./company-admin";
+import { d1MembershipStore } from "./membership-d1";
+import { createServer } from "./server";
+import { tenantContextSchema, type TenantContext } from "./tenant";
+
+/** Reads the tenant context that mcp-route.ts attached after verifying the token, and checks it again. */
+function tenantFrom(extra: Record<string, unknown> | undefined): TenantContext {
+  // This cannot fail if /mcp is only reached through mcp-route.ts, but if
+  // someone wires it wrongly, refuse instead of serving without an identity.
+  const parsed = tenantContextSchema.safeParse(extra?.tenant);
+  if (!parsed.success) throw new Error("No valid verified tenant context on this request");
+  return parsed.data;
+}
+
+// Created ONCE when the Worker starts. It keeps no notes or user data: it
+// remembers the factory, and calls it to build a fresh server per request,
+// for the user whose verified token came with that request.
+//
+// No list-changed notifications in step 4: a notification would be sent to
+// every open stream on this handler, including other companies' users.
+export const handler = createMcpHandler(
+  (ctx) => createServer({
+      tenant: tenantFrom(ctx.authInfo?.extra),
+      members: d1MembershipStore(env.AUTH_DB),
+      admin: betterAuthAdminStore(env),
+      cache: env.TENANT_CACHE,
+      embedder: embedderFor(env),
+      baseUrl: baseUrl(env),
+    }),
+  { route: "/mcp" },
+);

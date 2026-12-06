@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 07 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step-07-done, form update. Next: Step 08 (search by meaning with pgvector).
+Step 08 built, deployed and tested in Claude and ChatGPT. Left: defence video (milestone), commit, tag step-08-done, form update. Next: Step 09 (generative UI with MCP Apps).
 
 ## Steps
 
@@ -18,6 +18,7 @@ Step 07 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 | 05 Relational Databases | Neon Postgres, 1NF to 3NF, 3 read-only tools, 65 tests on Neon, live in Claude and ChatGPT | https://learn-mcp-step-05.daniyal-fde.workers.dev/mcp | `step-05-done` |
 | 06 Neon Production | Hyperdrive (caching off), stockroom_worker without BYPASSRLS, forced row-level security with forTenant, list_orders / get_sales_summary / create_order, 97 tests; live in Claude and ChatGPT (two companies kept apart) | https://learn-mcp-step-06.daniyal-fde.workers.dev/mcp | `step-06-done` |
 | 07 Multi-Tenancy | Tenant context per request, tenant router (shared neondb + dedicated enterprise database, one Hyperdrive each, caching off), company settings in KV and Neon, member tools, 119 tests incl. cross-tenant suite; live in Claude and ChatGPT (shared and dedicated company kept apart, marker order SO-9999 refused to the other company) | https://learn-mcp-step-07.daniyal-fde.workers.dev/mcp | not yet |
+| 08 Semantic Search (pgvector) | Policies and products searched by meaning (bge-m3 on Workers AI, pgvector on Neon, forced RLS), cites document and line or abstains; add_policy_document admin-only; 12-question eval 10/10 + 2/2, threshold 0.55; 135 tests; live in Claude and ChatGPT (two companies, shared and dedicated, each got its own discount limit). Defence video still to do | https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -36,6 +37,10 @@ Step 07 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 - Step 07: Neon branches step-07 (databases neondb = shared tier, enterprise = dedicated tier) and step-07-dev. Hyperdrive learn-mcp-step-07-shared and learn-mcp-step-07-enterprise (both stockroom_worker, caching off), KV learn-mcp-step-07-cache, D1 learn-mcp-step-07-auth.
 - Step 07: shared tables + forced RLS by default; a dedicated database for the enterprise tier, chosen through the tenants table; the tier lookup always reads the shared database (cached 60 s in KV). Company only from the token; membership and role re-checked in D1 every request.
 - Step 07: SSO (optional prompt 6) not built. Invitations accepted only by a signed-in user with the same verified email.
+- Step 08: Neon branch step-08 (databases neondb and enterprise), Hyperdrive learn-mcp-step-08-shared and -enterprise (caching off), D1 learn-mcp-step-08-auth, KV learn-mcp-step-08-cache. No step-08-dev branch: tests make and drop temporary databases.
+- Step 08: policy threshold 0.55 (real answers 0.64 to 0.79, off-topic at most 0.44). Hybrid search not added: product codes ranked first by meaning 3/3. Workers AI token WORKERS_AI_API_TOKEN lives only in .dev.vars (30 days).
+- Step 08: CI file .github/workflows/step-08-retrieval.yml runs the eval with the test embedder (no database, no secrets).
+- Step 08: ChatGPT review fix: one document write per company at a time (advisory lock) plus a test.
 
 ## Open issues
 
@@ -44,7 +49,8 @@ Step 07 built, deployed and tested in Claude and ChatGPT. Left: commit, tag step
 - Steps 01 to 03 have no login yet: keep no real customer data in them.
 - `npm audit` shows high advisories inside wrangler/miniflare (local dev tools only). Recheck when wrangler updates.
 - Step 04: defence video, link in NOTES.md, tag step-04-done (put it on the "Step 04: add chatgpt.png" commit).
-- Form: update to last step 07 and https://learn-mcp-step-07.daniyal-fde.workers.dev/mcp
+- Form: update to last step 08 and https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp
+- Step 08: defence video (milestone, pass/fail), link in NOTES.md.
 - Step 07: step-07-dev branch not migrated yet (only needed for npm run dev: npm run migrate, npm run create-worker-role).
 - Step 07: enterprise database shares the step-07 branch compute (no noisy-neighbour protection).
 - Step 07 folder: NOTES-draft.md and PROGRESS-update.md are drafts, do not commit.
