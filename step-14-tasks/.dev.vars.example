@@ -1,0 +1,33 @@
+# Copy this file to .dev.vars (never committed) and fill in real values.
+# Generate a secret in PowerShell:
+#   $b = New-Object byte[] 32; $r = [Security.Cryptography.RNGCryptoServiceProvider]::new(); $r.GetBytes($b); [Convert]::ToBase64String($b)
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+# Local dev URL; the deployed value is in wrangler.jsonc "vars".
+BETTER_AUTH_URL=http://localhost:8787
+
+# OWNER connection strings (role neondb_owner, Neon Console > branch > Connect,
+# direct host WITHOUT "-pooler", keep ?sslmode=require). Only the scripts use them.
+# Dev database (Neon project learn-mcp-step-14, branch step-14-dev): `npm run migrate`, `npm run create-worker-role`, `npm run dev`.
+DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# Shared-tier production database (branch step-14, database neondb).
+PROD_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# The enterprise company's OWN database (branch step-14, database enterprise: `npm run create-database -- enterprise`).
+ENTERPRISE_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/enterprise?sslmode=require
+# The keys `npm run migrate:all` migrates, comma-separated (names, not URLs).
+MIGRATE_ALL=PROD_DATABASE_URL,ENTERPRISE_DATABASE_URL
+
+# Password of the least-privilege login role stockroom_worker (NOBYPASSRLS).
+# One long random hex value, e.g. in PowerShell:
+#   -join ((1..24) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+WORKER_DB_PASSWORD=replace-with-a-long-random-hex-string
+
+# Tests: a server where the test run may CREATE DATABASE and CREATE ROLE (your dev branch is fine).
+# Each `npm test` creates two empty databases (shared + dedicated) and a login role, and drops them at the end.
+TEST_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+
+# Workers AI, used only by scripts on your machine (npm run embed, npm run
+# eval:retrieval). Create the token at dash.cloudflare.com > My Profile > API
+# Tokens > Create Token > "Workers AI" template. NOT named CLOUDFLARE_API_TOKEN
+# on purpose: Wrangler would use that for deploys too.
+WORKERS_AI_ACCOUNT_ID=replace-with-your-account-id
+WORKERS_AI_API_TOKEN=replace-with-a-workers-ai-token
