@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 12 (Queues) built on a NEW Cloudflare account and a NEW Neon project: 192 tests pass, deployed (version 96b9af14), tested in Claude and ChatGPT (two companies, 7 imported + 5 failed each, each import only in its own company; claude.png and chatgpt.png saved). Left: reflection in my words, commit, tag step-12-done, form. Still open: defence videos for steps 04, 08 and 10.
+Steps 13, 14 and 15 built overnight by Claude (7 Dec 2026), on the second Cloudflare account (daniyal-fde2) and the second Neon project. All three are deployed and their test suites pass. Left for each: my own test in Claude and ChatGPT (claude.png, chatgpt.png), NOTES.md in my own words plus the reflection, commit, tag, form. Step 15 is a milestone: defence video and the second-AI review.
 
 ## Steps
 
@@ -23,6 +23,9 @@ Step 12 (Queues) built on a NEW Cloudflare account and a NEW Neon project: 192 t
 | 10 Skills over MCP | Shared monthly-sales-review skill + per-company company-playbook skill (SDK SkillsExtension, cacheScope private, digest changes on edit), admin-only update_company_playbook, playbook text kept as quoted data; 157 tests; Claude: playbook + review vs target + admin update work; ChatGPT: read + update work with a second account; skill itself not seen loading in either client (tool fallback used). Defence video still to do | https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp | not yet |
 | 11 Durable Objects | UserState Durable Object per user (org:<orgId>:user:<userId>), draft order tools (add/view/clear/submit_draft, idempotent submit), 20 writes per user per minute on every write tool, 24 h alarm clears stale drafts; 174 tests; live in Claude and ChatGPT (two companies, each its own draft; rate limit refused calls 21-25 in ChatGPT) | https://learn-mcp-step-11.daniyal-fde.workers.dev/mcp | `step-11-done` |
 | 12 Queues | bulk_import_orders (admin only, CSV up to 1000 rows, batches of 50 on learn-mcp-step-12-order-imports with the tenant envelope) + get_import_status; idempotent consumer (import ID + line number, same transaction), membership and admin re-checked before every batch, DLQ consumer finishes the import; 192 tests; new Cloudflare account + new Neon project; live in Claude and ChatGPT (two companies, each import only in its own company) | https://learn-mcp-step-12.daniyal-fde2.workers.dev/mcp | not yet |
+| 13 Cloudflare Workflows | Sales report as a Workflow (SalesReportWorkflow): start_sales_report / get_report_status / approve_report (admin only); steps with retries, waitForEvent for approval (7 days), membership and admin re-checked before publish; 204 tests; tested in Claude (report published after approval) and ChatGPT (own report awaiting approval; Claude company's report "not found"). Commit, tag, form still to do | https://learn-mcp-step-13.daniyal-fde2.workers.dev/mcp | not yet |
+| 14 Tasks | MCP Tasks extension by hand (SDK 2.4.0 has none): generate_sales_report returns a task for a Tasks client; tasks/get, tasks/update (confirm a 2-3 year report, input_required), tasks/cancel (terminates the run); fallback tools + TaskStatus widget; 214 tests. Claude/ChatGPT test still to do | https://learn-mcp-step-14.daniyal-fde2.workers.dev/mcp | not yet |
+| 15 Events | Events extension by hand: outbox table written in the order's transaction, drain messages on learn-mcp-step-15-events, poll + checked and signed webhooks (push refused), subscriptions + dedupe ledger in each user's UserState, list_recent_events fallback; 228 tests (events 14). Claude/ChatGPT test, defence video and second-AI review still to do | https://learn-mcp-step-15.daniyal-fde2.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -56,6 +59,10 @@ Step 12 (Queues) built on a NEW Cloudflare account and a NEW Neon project: 192 t
 - Step 12: on the new account: D1 learn-mcp-step-12-auth, KV learn-mcp-step-12-cache, queues learn-mcp-step-12-order-imports and -dlq, Hyperdrive learn-mcp-step-12-shared (neondb) and learn-mcp-step-12-enterprise (database enterprise on step-12), both caching disabled (Wrangler created them with caching on; I turned it off and checked).
 - Step 12: bulk import is admin-only; imported orders use today's catalog price; one CSV row = one order with one product. Queue: batch 10, timeout 5 s, 3 retries, 30 s delay, DLQ, max concurrency 2.
 - Step 12 on: wrangler is logged in to the NEW account. To touch steps 01-11 again, log out and log in with the first account.
+- Steps 13 to 15: Neon branches step-13/-dev, step-14/-dev, step-15/-dev in project learn-mcp-step-12 (9 of 10 branches used). Hyperdrive on the second account: 8 of 10 (two per step, caching disabled and checked). compatibility_date 2026-12-06 because the pinned Wrangler runtime refuses 2026-12-07.
+- Step 13: a task id = report id = Workflow instance id; ownership checked in Neon before Cloudflare is asked about a run.
+- Step 14: the client declares Tasks per request in _meta; the SDK passes it as ctx.mcpReq.envelope. Unknown or other company's task = "Task not found" (-32602).
+- Step 15: subscriptions per user (UserState), not one object per company; threshold "once a month" kept as a UNIQUE key in Neon; no cron sweeper (it would keep Neon awake): a failed queue send waits for the company's next drain, and poll reads the outbox directly.
 
 ## Open issues
 
@@ -77,3 +84,9 @@ Step 12 (Queues) built on a NEW Cloudflare account and a NEW Neon project: 192 t
 - Step 12: reflection in my words, commit, tag step-12-done, form (last step 12, https://learn-mcp-step-12.daniyal-fde2.workers.dev/mcp).
 - Step 12 leftovers on the FIRST account (made before the plan changed, unused): D1 learn-mcp-step-12-auth, KV learn-mcp-step-12-cache, queues learn-mcp-step-12-order-imports and -dlq, and database step12dev on the first Neon project's step-10 branch. Decide later; nothing deleted.
 - Step 11: when a graded step's Hyperdrive config is deleted, create learn-mcp-step-11-enterprise for database step11_enterprise and swap the id in wrangler.jsonc.
+- Steps 13, 14, 15: test in Claude and ChatGPT, screenshots, NOTES.md in my own words + reflection, commit, tags step-13-done, step-14-done, step-15-done, form (last step and its URL).
+- Step 15 (milestone): defence video + link in NOTES.md, second-AI review (zip without .dev.vars, node_modules, .wrangler).
+- Neon API key made for the night run: revoke it in the Neon Console (Account settings, API keys).
+- Possible leftover temporary test databases on step-13-dev and step-15-dev from test runs that were stopped early. Harmless; check in the Neon Console.
+- Hyperdrive at 8 of 10 on the second account: steps 16 and 17 fit, then delete graded steps' configs.
+- Step 15 known limit: the poll cursor is a global number, so cursor gaps show that other companies wrote events (no data). Possible fix: encrypted cursor.
