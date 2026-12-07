@@ -1,0 +1,52 @@
+{
+  "name": "learn-mcp-step-12",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:widgets": "node --experimental-strip-types scripts/build-widgets.ts",
+    "build:skills": "node --experimental-strip-types scripts/build-skills.ts",
+    "build": "npm run build:widgets && npm run build:skills",
+    "dev": "npm run build && node --experimental-strip-types scripts/dev.ts",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "npm run build && wrangler types && tsc && tsc -p widgets",
+    "test": "npm run build && vitest run",
+    "migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "seed": "node --experimental-strip-types scripts/seed.ts",
+    "create-worker-role": "node --experimental-strip-types scripts/create-worker-role.ts",
+    "migrate:all": "node --experimental-strip-types scripts/migrate-all.ts",
+    "set-tier": "node --experimental-strip-types scripts/set-tier.ts",
+    "embed": "node --experimental-strip-types scripts/embed.ts",
+    "eval:retrieval": "node --experimental-strip-types scripts/eval-retrieval.ts",
+    "explain": "node --experimental-strip-types scripts/explain-search.ts",
+    "create-database": "node --experimental-strip-types scripts/create-database.ts",
+    "setup-company": "node --experimental-strip-types scripts/setup-company.ts",
+    "preview:widgets": "npm run build:widgets && node --experimental-strip-types scripts/preview-widgets.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

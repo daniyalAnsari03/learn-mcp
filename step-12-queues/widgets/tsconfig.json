@@ -1,0 +1,18 @@
+{
+  // Type-checks the React widgets. They run in the browser (the host's
+  // iframe), so they get DOM types, unlike the Worker code in src/.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["./**/*.tsx"]
+}

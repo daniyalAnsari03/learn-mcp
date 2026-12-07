@@ -4,7 +4,7 @@ Deadline: Sunday 13 Dec 2026, 11:59 PM PKT. One submission form, editable until 
 
 ## Current step
 
-Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), tested in Claude and ChatGPT (two companies, screenshots saved). Left: NOTES.md "What I changed or refused" + Reflection in my words, commit, tag step-11-done. Step 10 still needs its defence video and the form update.
+Step 12 (Queues) built on a NEW Cloudflare account and a NEW Neon project: 192 tests pass, deployed (version 96b9af14), tested in Claude and ChatGPT (two companies, 7 imported + 5 failed each, each import only in its own company; claude.png and chatgpt.png saved). Left: reflection in my words, commit, tag step-12-done, form. Still open: defence videos for steps 04, 08 and 10.
 
 ## Steps
 
@@ -21,7 +21,8 @@ Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), te
 | 08 Semantic Search (pgvector) | Policies and products searched by meaning (bge-m3 on Workers AI, pgvector on Neon, forced RLS), cites document and line or abstains; add_policy_document admin-only; 12-question eval 10/10 + 2/2, threshold 0.55; 135 tests; live in Claude and ChatGPT (two companies, shared and dedicated, each got its own discount limit). Defence video still to do | https://learn-mcp-step-08.daniyal-fde.workers.dev/mcp | not yet |
 | 09 Generative UI (MCP Apps) | React widgets as ui:// pages: orders table (Next page), sales chart, order form that calls create_order itself; standard ext-apps APIs only; 143 tests; live in Claude and ChatGPT (shared and dedicated company, each form order saved only in its own database) | https://learn-mcp-step-09.daniyal-fde.workers.dev/mcp | not yet |
 | 10 Skills over MCP | Shared monthly-sales-review skill + per-company company-playbook skill (SDK SkillsExtension, cacheScope private, digest changes on edit), admin-only update_company_playbook, playbook text kept as quoted data; 157 tests; Claude: playbook + review vs target + admin update work; ChatGPT: read + update work with a second account; skill itself not seen loading in either client (tool fallback used). Defence video still to do | https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp | not yet |
-| 11 Durable Objects | UserState Durable Object per user (org:<orgId>:user:<userId>), draft order tools (add/view/clear/submit_draft, idempotent submit), 20 writes per user per minute on every write tool, 24 h alarm clears stale drafts; 174 tests; live in Claude and ChatGPT (two companies, each its own draft; rate limit refused calls 21-25 in ChatGPT) | https://learn-mcp-step-11.daniyal-fde.workers.dev/mcp | not yet |
+| 11 Durable Objects | UserState Durable Object per user (org:<orgId>:user:<userId>), draft order tools (add/view/clear/submit_draft, idempotent submit), 20 writes per user per minute on every write tool, 24 h alarm clears stale drafts; 174 tests; live in Claude and ChatGPT (two companies, each its own draft; rate limit refused calls 21-25 in ChatGPT) | https://learn-mcp-step-11.daniyal-fde.workers.dev/mcp | `step-11-done` |
+| 12 Queues | bulk_import_orders (admin only, CSV up to 1000 rows, batches of 50 on learn-mcp-step-12-order-imports with the tenant envelope) + get_import_status; idempotent consumer (import ID + line number, same transaction), membership and admin re-checked before every batch, DLQ consumer finishes the import; 192 tests; new Cloudflare account + new Neon project; live in Claude and ChatGPT (two companies, each import only in its own company) | https://learn-mcp-step-12.daniyal-fde2.workers.dev/mcp | not yet |
 
 ## Decisions
 
@@ -51,6 +52,10 @@ Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), te
 - Step 11: no new Neon branch (10 of 10). New databases on the step-10 branch: step11 (shared), step11_enterprise (dedicated, ready), step11dev. Do not delete branch step-10 until step 11 is graded.
 - Step 11: Hyperdrive learn-mcp-step-11-shared (caching off). The account is at 10 of 10 Hyperdrive configs, so the dedicated binding temporarily uses learn-mcp-step-10-enterprise. D1 learn-mcp-step-11-auth, KV learn-mcp-step-11-cache.
 - Step 11: submit_draft is idempotent with an order id reserved per draft (no migration); the rate limit is a sliding 60 s window in the Durable Object, refused calls not counted, fail closed.
+- Step 12: a SECOND free Cloudflare account (workers.dev subdomain daniyal-fde2) and a SECOND Neon project learn-mcp-step-12 (Singapore, Free plan), branches step-12 (deployed) and step-12-dev (dev + tests). Steps 01-11 stay on the first account and project. Reason: first account at 10/10 Hyperdrive, first project at 10/10 branches, and nothing is deleted before grading.
+- Step 12: on the new account: D1 learn-mcp-step-12-auth, KV learn-mcp-step-12-cache, queues learn-mcp-step-12-order-imports and -dlq, Hyperdrive learn-mcp-step-12-shared (neondb) and learn-mcp-step-12-enterprise (database enterprise on step-12), both caching disabled (Wrangler created them with caching on; I turned it off and checked).
+- Step 12: bulk import is admin-only; imported orders use today's catalog price; one CSV row = one order with one product. Queue: batch 10, timeout 5 s, 3 retries, 30 s delay, DLQ, max concurrency 2.
+- Step 12 on: wrangler is logged in to the NEW account. To touch steps 01-11 again, log out and log in with the first account.
 
 ## Open issues
 
@@ -61,7 +66,7 @@ Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), te
 - Step 04: defence video, link in NOTES.md, tag step-04-done (put it on the "Step 04: add chatgpt.png" commit).
 - Step 10: defence video (milestone) and its link in NOTES.md, screenshots committed. Second-AI review done (ChatGPT, 2 fixes, sign-off enforcement refused).
 - Step 10: ChatGPT connector on the HEer account still did not call the tools (reason not proven); it worked on another account.
-- Form: update to last step 10 and https://learn-mcp-step-10.daniyal-fde.workers.dev/mcp (after the defence videos)
+- Form: updated to last step 11 and https://learn-mcp-step-11.daniyal-fde.workers.dev/mcp (2026-12-07). Add the defence video link when it exists.
 - Step 08: defence video (milestone, pass/fail), link in NOTES.md.
 - Step 07: step-07-dev branch not migrated yet (only needed for npm run dev: npm run migrate, npm run create-worker-role).
 - Step 07: enterprise database shares the step-07 branch compute (no noisy-neighbour protection).
@@ -69,4 +74,6 @@ Step 11 (Durable Objects) built, 174 tests pass, deployed (version e69c60ce), te
 - Old decision "test prompts never name a tool": Step 06 test prompts did name tools. Decide which rule to keep.
 - Step 06 folder still has NOTES-draft.md and duplicate screenshots (claude01/02, chatgpt01/02), not committed; delete them.
 - Step 05: the connector still uses the neondb_owner role; step 6 adds a separate role.
+- Step 12: reflection in my words, commit, tag step-12-done, form (last step 12, https://learn-mcp-step-12.daniyal-fde2.workers.dev/mcp).
+- Step 12 leftovers on the FIRST account (made before the plan changed, unused): D1 learn-mcp-step-12-auth, KV learn-mcp-step-12-cache, queues learn-mcp-step-12-order-imports and -dlq, and database step12dev on the first Neon project's step-10 branch. Decide later; nothing deleted.
 - Step 11: when a graded step's Hyperdrive config is deleted, create learn-mcp-step-11-enterprise for database step11_enterprise and swap the id in wrangler.jsonc.
