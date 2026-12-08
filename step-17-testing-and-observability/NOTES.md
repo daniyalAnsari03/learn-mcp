@@ -41,7 +41,11 @@ It exited with 1. I removed the line, ran it again, and it said `Architecture ch
 - After the `db.ts` fix the full run gave 270/278. The 8 failures were timeouts and one "database could not be reached", from a slow Neon (Singapore), not from the code:
   - Run again on their own, `orders`, `rls`, `search` and `user-state` all passed.
   - `imports.test.ts` failed a different test each time at its 120 s limit. With a temporary 10-minute limit all 18 passed (625 s). Then I put the limit back to 120 s.
-  - In CI the tests use a local Postgres, so this slowness should not happen there.
+  - In CI the tests use a local Postgres, so this slowness does not happen there.
+- **CI is green** (`ci-passing.png`): the architecture check and all tests, including the cross-tenant suite, pass on every push in about 3.5 minutes. It took two fixes to the workflow file, and the code stayed the same:
+  - First CI ran the tests as `postgres`, a superuser. A superuser keeps every right, so the "owner has no TRUNCATE" test failed.
+  - Then my CI owner had no BYPASSRLS, so the tests' own owner reads saw 0 rows.
+  - Now CI's owner is built exactly like Neon's `neondb_owner` (I checked it on Neon: BYPASSRLS, CREATEDB, CREATEROLE, not a superuser). The app role still has no BYPASSRLS, and a test checks that.
 
 ## Evals: manual pass in both clients
 I have no Anthropic API credits, so I did **not** run `npm run evals`. The script is written and ready. Instead I ran all 30 prompts by hand in both clients and filled in `evals/results-manual.md`. Screenshots are in `claude-evals-*.png` and `chatgpt-evals-*.png`.
