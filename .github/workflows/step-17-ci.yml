@@ -43,10 +43,13 @@ jobs:
     env:
       # Only for the setup step below, which needs the container's superuser.
       ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      # The tests run as ci_owner: like Neon's neondb_owner it may CREATE
-      # DATABASE and CREATE ROLE but is NOT a superuser. A superuser holds every
-      # right (TRUNCATE included) and bypasses row-level security, so the RLS
-      # tests would be testing the wrong thing. Not a secret: the container
+      # The tests run as ci_owner, built exactly like Neon's neondb_owner
+      # (checked on Neon: CREATEDB, CREATEROLE, BYPASSRLS, NOT a superuser, member
+      # of neon_superuser). A superuser holds every right, TRUNCATE included,
+      # which the migrations take away from the owner; so with the container's
+      # superuser the RLS tests would be testing the wrong thing. The OWNER may
+      # bypass RLS (tests read every company's rows through it to check them);
+      # the app role the Worker uses may not, and the tests check that. Not a secret: the container
       # lives only for this job.
       TEST_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/postgres
     steps:
@@ -58,7 +61,8 @@ jobs:
           cache-dependency-path: step-17-testing-and-observability/package-lock.json
       # Make the container look like Neon:
       # - neon_superuser: the role checks ask "is this role a member of
-      #   neon_superuser?". It exists on Neon only, so CI creates an empty one.
+      #   neon_superuser?". It exists on Neon only, so CI creates it with the
+      #   same attributes as on Neon (CREATEDB, CREATEROLE, BYPASSRLS).
       # - ci_owner: the non-superuser owner the tests connect as (see env). Like
       #   neondb_owner it is a member of neon_superuser, which may end other
       #   connections (pg_signal_backend), so the test cleanup's
@@ -68,8 +72,8 @@ jobs:
       #   CREATE EXTENSION IF NOT EXISTS vector finds it already there.
       - run: |
           psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE neon_superuser NOLOGIN" \
-            -c "CREATE ROLE ci_owner LOGIN PASSWORD 'ci_owner' CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS" \
+            -c "CREATE ROLE neon_superuser NOLOGIN CREATEDB CREATEROLE BYPASSRLS" \
+            -c "CREATE ROLE ci_owner LOGIN PASSWORD 'ci_owner' CREATEDB CREATEROLE BYPASSRLS NOSUPERUSER" \
             -c "GRANT pg_signal_backend TO neon_superuser" \
             -c "GRANT neon_superuser TO ci_owner"
           psql "postgresql://postgres:postgres@localhost:5432/template1" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
