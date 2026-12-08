@@ -1,0 +1,59 @@
+# Step 17: on every push, run the step 17 tests (Vitest in the Workers
+# runtime, including the cross-tenant isolation suite in test/tenancy/) and the
+# architecture check (scripts/check-architecture.sh, rules in ARCHITECTURE.md).
+#
+# No secrets and no Cloudflare or Neon account: the tests use their own
+# throwaway Postgres (a service container with pgvector) instead of Neon, a
+# deterministic test embedder instead of Workers AI, and local bindings only.
+name: step-17-ci
+on:
+  push:
+    paths: ["step-17-testing-and-observability/**", ".github/workflows/step-17-ci.yml"]
+  pull_request:
+    paths: ["step-17-testing-and-observability/**", ".github/workflows/step-17-ci.yml"]
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-architecture.sh
+
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    services:
+      postgres:
+        # Postgres with the pgvector extension (step 8's search by meaning).
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A throwaway server where the test run may CREATE DATABASE and CREATE ROLE.
+      # Not a secret: the container lives only for this job.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      # The role checks ask "is this role a member of neon_superuser?". That
+      # role exists on Neon only, so CI creates an empty one (no rights).
+      - run: psql "$TEST_DATABASE_URL" -c "CREATE ROLE neon_superuser NOLOGIN"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
