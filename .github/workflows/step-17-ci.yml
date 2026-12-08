@@ -41,9 +41,14 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # A throwaway server where the test run may CREATE DATABASE and CREATE ROLE.
-      # Not a secret: the container lives only for this job.
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # Only for the setup step below, which needs the container's superuser.
+      ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # The tests run as ci_owner: like Neon's neondb_owner it may CREATE
+      # DATABASE and CREATE ROLE but is NOT a superuser. A superuser holds every
+      # right (TRUNCATE included) and bypasses row-level security, so the RLS
+      # tests would be testing the wrong thing. Not a secret: the container
+      # lives only for this job.
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,9 +56,23 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: step-17-testing-and-observability/package-lock.json
-      # The role checks ask "is this role a member of neon_superuser?". That
-      # role exists on Neon only, so CI creates an empty one (no rights).
-      - run: psql "$TEST_DATABASE_URL" -c "CREATE ROLE neon_superuser NOLOGIN"
+      # Make the container look like Neon:
+      # - neon_superuser: the role checks ask "is this role a member of
+      #   neon_superuser?". It exists on Neon only, so CI creates an empty one.
+      # - ci_owner: the non-superuser owner the tests connect as (see env). Like
+      #   neondb_owner it is a member of neon_superuser, which may end other
+      #   connections (pg_signal_backend), so the test cleanup's
+      #   DROP DATABASE ... WITH (FORCE) works.
+      # - pgvector in template1: installing an extension needs a superuser here,
+      #   and every test database is copied from template1, so the migrations'
+      #   CREATE EXTENSION IF NOT EXISTS vector finds it already there.
+      - run: |
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE neon_superuser NOLOGIN" \
+            -c "CREATE ROLE ci_owner LOGIN PASSWORD 'ci_owner' CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS" \
+            -c "GRANT pg_signal_backend TO neon_superuser" \
+            -c "GRANT neon_superuser TO ci_owner"
+          psql "postgresql://postgres:postgres@localhost:5432/template1" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
