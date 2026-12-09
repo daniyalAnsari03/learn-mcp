@@ -5,7 +5,7 @@ Staging: https://learn-mcp-step-18-staging.daniyal-fde3.workers.dev/mcp
 
 **Defence video:** DEFENCE_VIDEO_LINK (add after recording)
 
-Done when: CI tests pass hone ke baad hi staging par deploy karta hai, aur prod meri approval ke baghair deploy nahi hota. **Yes** (see "CI" below; the first real CI run on GitHub happens after this commit is pushed).
+Done when: CI tests pass hone ke baad hi staging par deploy karta hai, aur prod meri approval ke baghair deploy nahi hota. **Yes** (first CI run: tests, then staging, then production waited for my approval; see "Tests").
 
 ## Accounts
 - Cloudflare: my third free account (`daniyal-fde3`). Two Workers: `learn-mcp-step-18` (production) and `learn-mcp-step-18-staging`. Each has its own D1, KV, queues, Workflow, rate-limit namespace and two Hyperdrive configs (caching off).
@@ -35,7 +35,8 @@ Uploaded a new version (`1dcf4fc0`), deployed it at 100%, then `wrangler rollbac
 
 ## Tests
 - Typecheck, architecture check (R1 to R8) and eval/gate tests (12/12) pass.
-- Full local run: 278 of 282. `user-state.test.ts` later passed 17/17 alone. `imports.test.ts`: 15/18; 3 tests stop at the 120-second timeout because each 50-row batch makes ~200 database round trips from my home to Neon Singapore. No assertion failed. CI on GitHub (database on the same machine) is the real proof; screenshot to add after the first green run.
+- Full local run: 278 of 282. `user-state.test.ts` later passed 17/17 alone. `imports.test.ts`: 15/18; 3 tests stop at the 120-second timeout because each 50-row batch makes ~200 database round trips from my home to Neon Singapore. No assertion failed.
+- **GitHub CI, first run (commit 6bed67e): all green.** architecture 7s, tests 3m 31s (all tests, including the 3 import tests, because the database is on the same machine), deploy-staging 35s, release-gate 16s, then production waited for my review until I clicked Approve and deploy (48s). Screenshots: `ci-waiting-approval.png`, `ci-green.png`.
 
 ## Second AI review (ChatGPT)
 - Accepted and fixed: C2 (a real CI bug: job-level `env` cannot read `env.STAGING_URL`), C3 (one deploy concurrency group), B4 (job timeouts), B2 (smoke request timeout), B1 (gate deletes old results first), S3 (DEPLOY.md now says the Cloudflare account is shared), C5 (what to do if a release fails halfway).
