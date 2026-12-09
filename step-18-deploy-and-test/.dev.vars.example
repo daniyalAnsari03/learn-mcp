@@ -1,0 +1,59 @@
+# Copy this file to .dev.vars (never committed) and fill in real values.
+# Generate a secret in PowerShell:
+#   $b = New-Object byte[] 32; $r = [Security.Cryptography.RNGCryptoServiceProvider]::new(); $r.GetBytes($b); [Convert]::ToBase64String($b)
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+# Local dev URL; the deployed value is in wrangler.jsonc "vars".
+BETTER_AUTH_URL=http://localhost:8787
+
+# OWNER connection strings (role neondb_owner, Neon Console > branch > Connect,
+# direct host WITHOUT "-pooler", keep ?sslmode=require). Only the scripts use them.
+# Dev database (Neon project learn-mcp-step-17, branch step-18, database step17dev): `npm run migrate`, `npm run create-worker-role`, `npm run dev`.
+DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# Shared-tier production database (branch step-18, database neondb).
+PROD_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+# The enterprise company's OWN database (branch step-18, database enterprise: `npm run create-database -- enterprise`).
+ENTERPRISE_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/enterprise?sslmode=require
+# The keys `npm run migrate:all` migrates, comma-separated (names, not URLs).
+# Step 18: list the staging keys too, so ONE run keeps both environments on the same schema.
+MIGRATE_ALL=PROD_DATABASE_URL,ENTERPRISE_DATABASE_URL,STAGING_PROD_DATABASE_URL,STAGING_ENTERPRISE_DATABASE_URL
+
+# Step 18: STAGING's own Neon branch (step-18-staging), same two databases.
+# Used to create staging's Hyperdrive configs and by
+# `npm run setup-company -- <orgId> a|b shared|dedicated staging`. The Worker never reads them.
+STAGING_PROD_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+STAGING_ENTERPRISE_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/enterprise?sslmode=require
+
+# Password of the least-privilege login role stockroom_worker (NOBYPASSRLS).
+# One long random hex value, e.g. in PowerShell:
+#   -join ((1..24) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+WORKER_DB_PASSWORD=replace-with-a-long-random-hex-string
+
+# Tests: a server where the test run may CREATE DATABASE and CREATE ROLE (your dev branch is fine).
+# Each `npm test` creates two empty databases (shared + dedicated) and a login role, and drops them at the end.
+TEST_DATABASE_URL=postgresql://neondb_owner:PASSWORD@HOST/neondb?sslmode=require
+
+# Workers AI, used only by scripts on your machine (npm run embed, npm run
+# eval:retrieval). Create the token at dash.cloudflare.com > My Profile > API
+# Tokens > Create Token > "Workers AI" template. NOT named CLOUDFLARE_API_TOKEN
+# on purpose: Wrangler would use that for deploys too.
+WORKERS_AI_ACCOUNT_ID=replace-with-your-account-id
+WORKERS_AI_API_TOKEN=replace-with-a-workers-ai-token
+
+# Step 16: the HMAC key that seals confirmations (requestState and the
+# two-call confirmation_token). At least 32 random bytes, base64. Deployed with
+# `npx wrangler secret put CONFIRM_STATE_KEY` (and again with `--env staging`,
+# a DIFFERENT value). Same PowerShell line as above.
+CONFIRM_STATE_KEY=replace-with-32-random-bytes-base64
+
+# Step 17: the automated eval script (`npm run evals`, scripts/evals.ts).
+# It calls the Claude API, which needs a funded Anthropic API account (separate
+# from a claude.ai plan). Leave these empty and do the manual pass in
+# evals/results-manual.md instead if you have no API credits.
+ANTHROPIC_API_KEY=
+# The deployed server's /mcp URL the Claude API's MCP connector reaches.
+# Step 18: evals run against STAGING, before a production release.
+EVALS_SERVER_URL=https://learn-mcp-step-18-staging.YOUR-SUBDOMAIN.workers.dev/mcp
+# A short-lived OAuth access token for a TEST user of a TEST company (see evals/README.md).
+EVALS_ACCESS_TOKEN=
+# Optional: the model to evaluate with (default claude-opus-5-5).
+EVALS_MODEL=

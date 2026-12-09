@@ -1,0 +1,12 @@
+{
+  "about": "Step 18 release gate (scripts/release-gate.ts). A production release is blocked when a pass rate is below its minimum. Raise a minimum after a better run; never lower one to make a release pass without writing why in NOTES.md.",
+  "automated": {
+    "min_pass_rate": 0.9,
+    "baseline": "No automated run yet (no Claude API credits). The first real run against staging sets the baseline: update min_pass_rate to that run's rate."
+  },
+  "manual": {
+    "file": "evals/results-manual.md",
+    "min_pass_rate": 1.0,
+    "baseline": "Step 17 manual pass, 8 Dec 2026: 30 of 30 final in Claude and 30 of 30 final in ChatGPT."
+  }
+}

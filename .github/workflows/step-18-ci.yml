@@ -1,0 +1,158 @@
+# Step 18: CI/CD for learn-mcp-step-18.
+#
+#   every push / pull request  -> architecture check + full tests (incl. the
+#                                 cross-tenant suite in test/tenancy/)
+#   push to main               -> deploy STAGING (learn-mcp-step-18-staging),
+#                                 smoke check, then the release gate (evals)
+#   manual approval            -> deploy PRODUCTION (learn-mcp-step-18), smoke check
+#
+# Every deploy job "needs" the jobs before it, so production can only run on
+# a commit whose tests passed, whose staging deploy worked and whose gate opened.
+#
+# GitHub setup (done by hand in the fork's Settings, never in this file):
+#   Secrets > Actions:  CLOUDFLARE_API_TOKEN  (Workers deploy only, 3rd account)
+#                       CLOUDFLARE_ACCOUNT_ID
+#                       optional, for the automated eval gate:
+#                       ANTHROPIC_API_KEY, EVALS_ACCESS_TOKEN (a staging test user)
+#   Environments:       "staging", and "production" with Required reviewers = me.
+#                       The production job waits there until I click Approve.
+#
+# Not done here on purpose: Neon schema migrations. They need the OWNER
+# connection string, which stays on my machine (npm run migrate:all, see
+# DEPLOY.md), so CI never holds a database password.
+name: step-18-ci
+on:
+  push:
+    paths: ["step-18-deploy-and-test/**", ".github/workflows/step-18-ci.yml"]
+  pull_request:
+    paths: ["step-18-deploy-and-test/**", ".github/workflows/step-18-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+# One release at a time: the deploy jobs below share ONE concurrency group
+# (step-18-deploy, whatever the branch), so a newer deploy waits instead of
+# racing an older one. Tests stay parallel. (Review fix C3.)
+env:
+  STAGING_URL: https://learn-mcp-step-18-staging.daniyal-fde3.workers.dev
+  PRODUCTION_URL: https://learn-mcp-step-18.daniyal-fde3.workers.dev
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-architecture.sh
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        # Postgres with the pgvector extension (step 8's search by meaning).
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Same as step 17: a throwaway container, not a secret. The tests run as
+      # ci_owner, built like Neon's neondb_owner (not a superuser).
+      ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      # Make the container look like Neon (see step-17-ci.yml for why).
+      - run: |
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE neon_superuser NOLOGIN CREATEDB CREATEROLE BYPASSRLS" \
+            -c "CREATE ROLE ci_owner LOGIN PASSWORD 'ci_owner' CREATEDB CREATEROLE BYPASSRLS NOSUPERUSER" \
+            -c "GRANT pg_signal_backend TO neon_superuser" \
+            -c "GRANT neon_superuser TO ci_owner"
+          psql "postgresql://postgres:postgres@localhost:5432/template1" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [architecture, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: { group: step-18-deploy, cancel-in-progress: false }
+    environment:
+      name: staging
+      url: ${{ env.STAGING_URL }}/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run db:migrate:staging
+      - run: npm run deploy:staging
+      - run: npm run smoke -- "$STAGING_URL"
+
+  release-gate:
+    needs: [deploy-staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: { group: step-18-deploy, cancel-in-progress: false }
+    env:
+      # Empty when the secrets are not set: the gate then grades the manual
+      # pass (evals/results-manual.md) and says MANUAL in the log.
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      EVALS_ACCESS_TOKEN: ${{ secrets.EVALS_ACCESS_TOKEN }}
+      # Written out in full: a job-level env cannot read the env context
+      # (review fix C2). The gate only uses it when all three are set.
+      EVALS_SERVER_URL: https://learn-mcp-step-18-staging.daniyal-fde3.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run release:gate
+
+  deploy-production:
+    needs: [release-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: { group: step-18-deploy, cancel-in-progress: false }
+    # The "production" environment has me as a Required reviewer, so this job
+    # waits for my approval in the Actions tab before any step runs.
+    environment:
+      name: production
+      url: ${{ env.PRODUCTION_URL }}/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run db:migrate:production
+      - run: npm run deploy:production
+      - run: npm run smoke -- "$PRODUCTION_URL"
