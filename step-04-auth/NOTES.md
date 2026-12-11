@@ -2,7 +2,7 @@
 
 **Live MCP URL:** https://learn-mcp-step-04.daniyal-fde.workers.dev/mcp
 
-**Defence video:** DEFENCE_VIDEO_LINK_HERE
+**Defence video:** https://youtu.be/p_NroKUP2V4
 
 **Done when** har user apne account se sign in kar ke sirf apni company ka aur apna data dekhta hai, kisi doosre user ya company ka nahi, aur company members ki list sirf admin dekh sakta hai, member nahi. **Result: haan.**
 
