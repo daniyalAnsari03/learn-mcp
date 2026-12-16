@@ -1,0 +1,328 @@
+[
+  {
+    "id": "E01",
+    "prompt": "Show November 2026 revenue, units and order count in cards only.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi"
+      ]
+    }
+  },
+  {
+    "id": "E02",
+    "prompt": "Give me November 2026 totals and a product ranking.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "chart"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi",
+        "chart"
+      ],
+      "group_by": "product"
+    }
+  },
+  {
+    "id": "E03",
+    "prompt": "Show November 2026 sales by customer with headline figures.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "chart"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi",
+        "chart"
+      ],
+      "group_by": "customer"
+    }
+  },
+  {
+    "id": "E04",
+    "prompt": "Show sales and monthly trend for July through September 2026.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "chart"
+    ],
+    "args": {
+      "from": "2026-07-01",
+      "to": "2026-09-30",
+      "panels": [
+        "kpi",
+        "chart"
+      ],
+      "group_by": "month"
+    }
+  },
+  {
+    "id": "E05",
+    "prompt": "Review November 2026 sales with KPIs, best products and recent orders.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "chart",
+      "table"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi",
+        "chart",
+        "table"
+      ],
+      "group_by": "product"
+    }
+  },
+  {
+    "id": "E06",
+    "prompt": "Show November 2026 customer rankings next to recent orders.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "chart",
+      "table"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "chart",
+        "table"
+      ],
+      "group_by": "customer"
+    }
+  },
+  {
+    "id": "E07",
+    "prompt": "Put November 2026 order totals above the latest five orders.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "table"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi",
+        "table"
+      ]
+    }
+  },
+  {
+    "id": "E08",
+    "prompt": "Show my draft order and latest CSV import together.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "draft",
+      "import"
+    ],
+    "args": {
+      "panels": [
+        "draft",
+        "import"
+      ]
+    }
+  },
+  {
+    "id": "E09",
+    "prompt": "Show my last report next to November 2026 sales totals.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "report",
+      "kpi"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "report",
+        "kpi"
+      ]
+    }
+  },
+  {
+    "id": "E10",
+    "prompt": "Show recent November 2026 orders alongside a blank new order form.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "table",
+      "form"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "table",
+        "form"
+      ]
+    }
+  },
+  {
+    "id": "E11",
+    "prompt": "Show my draft and open a fresh order form without submitting.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "draft",
+      "form"
+    ],
+    "args": {
+      "panels": [
+        "draft",
+        "form"
+      ]
+    }
+  },
+  {
+    "id": "E12",
+    "prompt": "Show my latest import and report progress together.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "import",
+      "report"
+    ],
+    "args": {
+      "panels": [
+        "import",
+        "report"
+      ]
+    }
+  },
+  {
+    "id": "E13",
+    "prompt": "Show November 2026 totals and my current draft order.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "kpi",
+      "draft"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "kpi",
+        "draft"
+      ]
+    }
+  },
+  {
+    "id": "E14",
+    "prompt": "Show my latest import above November 2026 orders.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "import",
+      "table"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "import",
+        "table"
+      ]
+    }
+  },
+  {
+    "id": "E15",
+    "prompt": "Show November 2026 top products and an order form.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "chart",
+      "form"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "panels": [
+        "chart",
+        "form"
+      ],
+      "group_by": "product"
+    }
+  },
+  {
+    "id": "E16",
+    "prompt": "Show a monthly trend for July through September 2026 and my latest report.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "chart",
+      "report"
+    ],
+    "args": {
+      "from": "2026-07-01",
+      "to": "2026-09-30",
+      "panels": [
+        "chart",
+        "report"
+      ],
+      "group_by": "month"
+    }
+  },
+  {
+    "id": "E17",
+    "prompt": "Show my draft, most recent import and report status.",
+    "tool": "show_sales_dashboard",
+    "panels": [
+      "draft",
+      "import",
+      "report"
+    ],
+    "args": {
+      "panels": [
+        "draft",
+        "import",
+        "report"
+      ]
+    }
+  },
+  {
+    "id": "E18",
+    "prompt": "List five November 2026 orders, newest first.",
+    "tool": "list_orders",
+    "panels": [
+      "table"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "page_size": 5
+    }
+  },
+  {
+    "id": "E19",
+    "prompt": "Chart the top six products by revenue in November 2026.",
+    "tool": "get_sales_summary",
+    "panels": [
+      "chart"
+    ],
+    "args": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "group_by": "product",
+      "limit": 6
+    }
+  },
+  {
+    "id": "E20",
+    "prompt": "Open a new order form without saving anything.",
+    "tool": "show_order_form",
+    "panels": [
+      "form"
+    ],
+    "args": {}
+  }
+]

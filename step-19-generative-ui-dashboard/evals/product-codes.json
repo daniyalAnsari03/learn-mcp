@@ -1,0 +1,5 @@
+[
+  { "question": "GR-RICE-5", "expect": "Basmati Rice 5kg" },
+  { "question": "do we sell HH-LNDR-1?", "expect": "Laundry Powder 1kg" },
+  { "question": "price of PC-SHMP-400", "expect": "Shampoo 400ml" }
+]

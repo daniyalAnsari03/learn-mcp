@@ -1,0 +1,60 @@
+name: step-19-ci
+on:
+  push:
+    paths: ["step-19-generative-ui-dashboard/**", ".github/workflows/step-19-ci.yml"]
+  pull_request:
+    paths: ["step-19-generative-ui-dashboard/**", ".github/workflows/step-19-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: step-19-generative-ui-dashboard
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-architecture.sh
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        # Postgres with the pgvector extension (step 8's search by meaning).
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Same as step 17: a throwaway container, not a secret. The tests run as
+      # ci_owner, built like Neon's neondb_owner (not a superuser).
+      ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      # Make the container look like Neon (see step-17-ci.yml for why).
+      - run: |
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE neon_superuser NOLOGIN CREATEDB CREATEROLE BYPASSRLS" \
+            -c "CREATE ROLE ci_owner LOGIN PASSWORD 'ci_owner' CREATEDB CREATEROLE BYPASSRLS NOSUPERUSER" \
+            -c "GRANT pg_signal_backend TO neon_superuser" \
+            -c "GRANT neon_superuser TO ci_owner"
+          psql "postgresql://postgres:postgres@localhost:5432/template1" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx cf build
+      - run: npx cf deploy --prebuilt --dry-run
