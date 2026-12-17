@@ -1,0 +1,12 @@
+{
+  "about": "Step 19 release gate (scripts/release-gate.ts). A production release is blocked when a pass rate is below its minimum. Raise a minimum after a better run; never lower one to make a release pass without writing why in NOTES.md.",
+  "automated": {
+    "min_pass_rate": 0.9,
+    "baseline": "No automated run yet (no Claude API credits). The first real run against staging sets the baseline: update min_pass_rate to that run's rate."
+  },
+  "manual": {
+    "file": "evals/dashboard-results.md",
+    "min_pass_rate": 1.0,
+    "baseline": "Require all 20 Step 19 dashboard cases in both clients."
+  }
+}

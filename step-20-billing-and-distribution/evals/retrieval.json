@@ -1,0 +1,14 @@
+[
+  { "company": "a", "question": "What is the biggest discount a salesperson may give without asking anyone?", "expect": { "document": "discounts", "line": 3 } },
+  { "company": "a", "question": "Can I return an item I have already opened?", "expect": { "document": "returns", "line": 4 } },
+  { "company": "a", "question": "The goods arrived damaged, what do we do?", "expect": { "document": "returns", "line": 5 } },
+  { "company": "a", "question": "How many days of credit do approved customers get?", "expect": { "document": "credit-terms", "line": 4 } },
+  { "company": "a", "question": "Does a brand new customer have to pay in advance?", "expect": { "document": "credit-terms", "line": 3 } },
+  { "company": "a", "question": "Which cricket team won the world cup?", "expect": "abstain" },
+  { "company": "b", "question": "Up to what discount can a salesperson give on an order alone?", "expect": { "document": "discounts", "line": 3 } },
+  { "company": "b", "question": "Is there a restocking fee for opened items?", "expect": { "document": "returns", "line": 4 } },
+  { "company": "b", "question": "Can clearance sale items be exchanged?", "expect": { "document": "returns", "line": 6 } },
+  { "company": "b", "question": "What is the credit limit for a shop?", "expect": { "document": "credit-terms", "line": 5 } },
+  { "company": "b", "question": "What does a late payment cost?", "expect": { "document": "credit-terms", "line": 6 } },
+  { "company": "b", "question": "How do I reset my email password?", "expect": "abstain" }
+]

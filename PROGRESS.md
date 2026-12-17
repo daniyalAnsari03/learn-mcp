@@ -4,7 +4,7 @@ Deadline: form editable until 17 Jan 2027 (extended). One submission form.
 
 ## Current step
 
-Step 20 (billing and distribution) next, in a new thread. Steps 00 to 19 are tagged and the form shows step 19 (17 Dec 2026). Steps 12 to 16 are on the second Cloudflare account (daniyal-fde2); steps 17 to 19 on the third (daniyal-fde3).
+Step 21 (capstone) next, in a new thread. Steps 00 to 20 tagged (step 20 tag after its commit) and the form shows step 20 once updated (17 Dec 2026). Steps 12 to 16 are on the second Cloudflare account (daniyal-fde2); steps 17 to 20 on the third (daniyal-fde3).
 
 ## Steps
 
@@ -30,6 +30,7 @@ Step 20 (billing and distribution) next, in a new thread. Steps 00 to 19 are tag
 | 17 Testing and observability | CI, evals, traces; manual evals 30/30 in both clients | https://learn-mcp-step-17.daniyal-fde3.workers.dev/mcp | `step-17-done-v2` |
 | 18 Deploy and test | Staging + production, CI green | https://learn-mcp-step-18.daniyal-fde3.workers.dev/mcp | `step-18-done` |
 | 19 Generative UI dashboard | show_sales_dashboard; Claude 20/20 (company A), ChatGPT 20/20 (company B), every eval checked in Worker logs; isolation both ways | https://learn-mcp-step-19.daniyal-fde3.workers.dev/mcp | `step-19-done` |
+| 20 Billing and distribution | Stripe test mode: Free 300 / Pro 3,000 / Team 15,000 units, CompanyUsage Durable Object per company, webhook finds the company from the saved checkout record (not metadata), get_my_plan + upgrade_plan; billing tests 19/19, full suite 324/325 (1 Neon drop, passed on rerun); Claude (company A) and ChatGPT (company B): limit reached, test card, Pro; checked in Worker logs | https://learn-mcp-step-20.daniyal-fde3.workers.dev/mcp | `step-20-done` |
 
 ## Decisions
 
@@ -67,6 +68,7 @@ Step 20 (billing and distribution) next, in a new thread. Steps 00 to 19 are tag
 - Step 13: a task id = report id = Workflow instance id; ownership checked in Neon before Cloudflare is asked about a run.
 - Step 14: the client declares Tasks per request in _meta; the SDK passes it as ctx.mcpReq.envelope. Unknown or other company's task = "Task not found" (-32602).
 - Step 15: subscriptions per user (UserState), not one object per company; threshold "once a month" kept as a UNIQUE key in Neon; no cron sweeper (it would keep Neon awake): a failed queue send waits for the company's next drain, and poll reads the outbox directly.
+- Step 20: Neon branch step-20, Stripe sandbox (country United States, test mode only, server refuses non-sk_test_ keys). ChatGPT directory setting kept only as a plan in DISTRIBUTION.md (code removed on my request). upgrade_plan costs 0 units so a company at its limit can still upgrade. Stripe secrets set by me with cf workers secrets update.
 - Step 19: an eval counts only if the Worker logs show exactly one expected tool call; Claude prompts start with "Using step-19," and tools are set to Always allow.
 
 ## Open issues
@@ -95,4 +97,6 @@ Step 20 (billing and distribution) next, in a new thread. Steps 00 to 19 are tag
 - Hyperdrive at 8 of 10 on the second account: steps 16 and 17 fit, then delete graded steps' configs.
 - Step 15 known limit: the poll cursor is a global number, so cursor gaps show that other companies wrote events (no data). Possible fix: encrypted cursor.
 - Defence videos for milestones 04, 08, 10, 15, 18 (pass/fail), before 17 Jan.
-- Step 20 files are untracked; do not commit them with another step.
+- Step 20: ARCHITECTURE.md rule R4 should list STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (separate commit).
+- Step 20: Claude and ChatGPT showed the plain upgrade link, not a URL-elicitation popup.
+- Before step 21: check free room on the third Cloudflare account (D1, Hyperdrive) and Neon branches; delete graded steps' resources only after their grade.
